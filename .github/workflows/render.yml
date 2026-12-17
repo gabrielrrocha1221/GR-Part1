@@ -8,7 +8,7 @@ on:
         default: sun-disappeared
         required: true
       size:
-        description: Frame size
+        description: Frame size (1080x1920 for Shorts, 1920x1080 for long-form)
         default: 1080x1920
         required: true
       workers:
@@ -80,13 +80,15 @@ jobs:
           path: out/${{ inputs.film }}.mp4
           retention-days: 14
 
-      # Keeps only the newest render on the "renders" branch, so the repo stays small
-      - name: Save render to the renders branch
+      # Each film keeps only its newest render, on its own branch (renders-<film>), so the repo stays small.
+      # GitHub refuses files over 100 MB, so a bigger video is saved in 90 MB parts (join them with cat).
+      - name: Save render to the film's renders branch
         run: |
           mkdir -p "$RUNNER_TEMP/rb" && cd "$RUNNER_TEMP/rb"
-          git init -q -b renders
+          git init -q -b "renders-$FILM"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp "$GITHUB_WORKSPACE/out/$FILM.mp4" .
+          f="$GITHUB_WORKSPACE/out/$FILM.mp4"
+          if [ "$(stat -c %s "$f")" -gt 94000000 ]; then split -b 90m -d "$f" "$FILM.mp4.part"; else cp "$f" .; fi
           git add . && git commit -q -m "Render $FILM (run $GITHUB_RUN_ID)"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" renders
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "renders-$FILM"

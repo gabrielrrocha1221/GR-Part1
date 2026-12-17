@@ -1,0 +1,172 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What if the Moon disappeared?</title>
+<style>
+@font-face{font-family:IDX;src:url(fonts/InterDisplay-ExtraBold.otf);font-weight:800}
+@font-face{font-family:IDS;src:url(fonts/InterDisplay-SemiBold.otf);font-weight:600}
+html,body{margin:0;background:#1D2052;overflow:hidden} canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>const W = 1080, H = 1920;</script>
+<script src="data.js"></script>
+<script src="lib.js"></script>
+<script>
+// What if the Moon disappeared? Vertical Short. Text stays in the TikTok / Shorts safe zone:
+// x 90-990 for y 330-880, x 90-900 for y 880-1390.
+const SAFE_L = 90, SAFE_TOP = 330, SUB_Y = 1240, CX = 540, CY = 860;
+const T_POP = LW('l1', .92), T_PHASE = LW('l2', .5), T_SUNPULL = LW('l3', .22), T_ECL = LW('l5', .64), T_END = LE('l7') + .5;
+const SC = [L('l2'), L('l3'), L('l4'), L('l5'), L('l6'), L('l7')];   // scene starts
+
+// ---------- scene 0: Earth and Moon, the Moon pops ----------
+function sOrbit(t, zoom = 1) {
+  stars(t, 1, 2);
+  const z = zoom, ex = CX, ey = 900, ro = 280 * z, th = -2.2 + .35 * t;
+  dashedRing(ex, ey, ro, R2, 3, 72, t * .25);
+  halo(ex, ey, 150 * z, .45); planet(t, ex, ey, 150 * z, 0, [-1, -.6]);
+  const mx = ex + ro * Math.cos(th), my = ey + ro * Math.sin(th);
+  if (t < T_POP + .7) {
+    let sc = 1; if (t > T_POP) { const u = (t - T_POP) / .7; sc = u < .35 ? 1 + .15 * Math.sin(Math.PI * clamp(u / .35)) : 1.15 * (1 - ease((u - .35) / .65)); }
+    halo(mx, my, 44 * z * sc, .5 * sc); moonDisc(mx, my, 44 * z * sc);
+  }
+  if (t > T_POP + .45) { const p = spr(t - T_POP - .45); dashedRing(mx, my, 50 * z * p, SUN, 3.5, 14, t * .5); disc(mx, my, 5 * p, SUN);
+    if (t < T_POP + 1.6) sparkle(mx + 40, my - 46, 22 * (1 - ease((t - T_POP - .45) / 1.1)), CREAM); }
+  return [mx, my];
+}
+// ---------- scene 1: the night gets darker ----------
+function sNight(t) {
+  const t0 = SC[0], u = ease((t - t0 - .6) / 1.2);
+  stars(t, .45 + .55 * u, 3, 1300);
+  const mx = 720, my = 560, alive = t < t0 + .9;
+  if (alive) { const k = 1 - ease((t - t0 - .3) / .6); halo(mx, my, 90 * k, k); moonDisc(mx, my, 90 * k); }
+  else dashedRing(mx, my, 90, R2, 3, 24, t * .3);
+  // hills and a small town with lit windows
+  const hill = (base, amp, f, ph, col) => { const p = [[0, H]]; for (let x = 0; x <= W; x += 30) p.push([x, base + amp * Math.sin(x / f + ph)]); p.push([W, H]); poly(p, col); };
+  hill(1180, 40, 160, .5, R1); hill(1260, 30, 120, 2.1, R2);
+  [[180, 1230, 90, 70], [300, 1215, 70, 95], [400, 1238, 110, 60], [640, 1245, 80, 75], [760, 1228, 100, 90]].forEach(([x, y, w, h], i) => {
+    rrect(x, y - h, w, h + 60, 4, ROCK); poly([[x - 8, y - h], [x + w / 2, y - h - 36], [x + w + 8, y - h]], ROCK_S);
+    for (let k = 0; k < 2; k++) rrect(x + 14 + k * (w / 2), y - h + 18, 16, 20, 2, (i + k) % 3 ? SUN : R2); });
+  hill(1330, 16, 90, 1.2, NIGHT);
+  // moon phases, crossed out one by one
+  if (t > T_PHASE - .2) for (let i = 0; i < 6; i++) { const x = 160 + i * 140, y = 890, ti = T_PHASE + i * .22, p = spr(t - ti);
+    if (p <= 0) continue; const r = 38 * p, ph = [-.9, -.5, 0, .5, .9, 2][i];
+    disc(x, y, r, DK_ICE_S); X.save(); circ(x, y, r); X.clip(); if (i < 5) disc(x + ph * r * 1.4, y, r, CREAM); else disc(x, y, r, CREAM); X.restore();
+    if (t > ti + .5) { const q = ease((t - ti - .5) / .25); line(x - 46, y + 46, lerp(x - 46, x + 46, q), lerp(y + 46, y - 46, q), CORAL, 7); } }
+}
+// ---------- scene 2: tides shrink ----------
+function sTides(t) {
+  stars(t, .7, 2);
+  const t0 = SC[1], u = eio((t - T_SUNPULL) / 1.6), ex = CX, ey = 800, r = 170;
+  const gx = 120, gy = ey;   // where the Moon was
+  dashedRing(gx, gy, 46, R2, 3, 14, t * .3);
+  const sp = spr(t - T_SUNPULL + .2); if (sp > 0) { halo(1010, ey, 70 * sp, .5); shadedDisc(1010, ey, 70 * sp, SUN, SUN_S); }
+  const bulge = lerp(.42, .14, u), ang = lerp(Math.PI, 0, u);
+  X.save(); X.translate(ex, ey); X.rotate(ang); X.fillStyle = BLUE_S; X.beginPath(); X.ellipse(0, 0, r * (1 + bulge), r * (1 + .03), 0, 0, 7); X.fill();
+  X.fillStyle = BLUE; X.beginPath(); X.ellipse(-4, -4, r * (1 + bulge) - 10, r - 8, 0, 0, 7); X.fill(); X.restore();
+  planet(t, ex, ey, r * .92, 0, [1, -.3]);
+  // tide bars
+  const by = 1070, bw = 640;
+  wipe('HIGH TIDE, WITH THE MOON', F('s', 22), MIST, 110, by - 40, t, t0 + 1.0, null, 3);
+  rrect(110, by, bw * ease((t - t0 - 1.1) / .6), 30, 15, CREAM);
+  wipe('WITH ONLY THE SUN', F('s', 22), MIST, 110, by + 52, t, T_SUNPULL + .8, null, 3);
+  rrect(110, by + 92, bw * .32 * ease((t - T_SUNPULL - .9) / .6), 30, 15, SUN);
+}
+// ---------- scene 3: tide pools dry up ----------
+function crab(x, y, s, dim) { const c = dim ? DK_ICE_S : CORAL, cs = dim ? FLOOR_S : CORAL_S;
+  for (let i = -1; i <= 1; i += 2) for (let k = 0; k < 3; k++) line(x + i * 14 * s, y + 4 * s, x + i * (30 + k * 4) * s, y + (8 + k * 8) * s, cs, 4 * s);
+  X.fillStyle = c; X.beginPath(); X.ellipse(x, y, 24 * s, 15 * s, 0, 0, 7); X.fill(); disc(x - 28 * s, y - 16 * s, 9 * s, c); disc(x + 28 * s, y - 16 * s, 9 * s, c); }
+function star5(x, y, r, col, rot = 0) { const p = []; for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .42 : r; p.push([x + rr * Math.cos(a), y + rr * Math.sin(a)]); } poly(p, col); }
+function snail(x, y, s, dim) { const c = dim ? DK_ICE_S : SUN, cs = dim ? FLOOR_S : SUN_S;
+  X.fillStyle = cs; X.beginPath(); X.ellipse(x + 6 * s, y + 12 * s, 26 * s, 8 * s, 0, 0, 7); X.fill(); disc(x, y, 20 * s, c);
+  X.beginPath(); X.arc(x, y, 11 * s, 0, 5); X.strokeStyle = cs; X.lineWidth = 4 * s; X.stroke(); }
+function sPools(t) {
+  const t0 = SC[2], dry = ease((t - t0 - 1) / 4.5);
+  stars(t, .8, 2, 760);
+  const surf = x => 800 + .55 * x, wl = 1090 + 12 * Math.sin(2 * Math.PI * t / 4), hi = 930;
+  const xw = x => (x - 800) / .55;   // where the beach meets a water level
+  // ghost of the old high water, then the sea as it is now
+  X.globalAlpha = .28 * (1 - dry * .6); poly([[xw(hi), hi], [W, hi], [W, surf(W)]], BLUE); X.globalAlpha = 1;
+  poly([[xw(wl), wl], [W, wl], [W, surf(W)]], BLUE_S); X.fillStyle = BLUE; X.fillRect(xw(wl), wl - 3, W - xw(wl), 6);
+  poly([[0, surf(0)], [W, surf(W)], [W, H], [0, H]], SAND);
+  poly([[0, surf(0) + 34], [W, surf(W) + 34], [W, H], [0, H]], SAND_S);
+  { const r = mulberry(7); for (let i = 0; i < 70; i++) { const x = r() * W, y = surf(x) + 60 + r() * (H - surf(x) - 60); X.fillStyle = r() < .5 ? SAND_S : ROCK_S; X.globalAlpha = .55; X.beginPath(); X.ellipse(x, y, 6 + r() * 12, 4 + r() * 6, 0, 0, 7); X.fill(); } X.globalAlpha = 1; }
+  line(xw(hi), hi, 990, hi, CREAM, 3, [14, 12]);
+  wipe('OLD HIGH TIDE', F('s', 22), MIST, 620, hi - 38, t, t0 + .6, null, 3);
+  // rocks with pools on the beach
+  [[190, 1, 1.1], [360, 2, 1], [520, 3, .9]].forEach(([x, sd, k], i) => {
+    const y = surf(x) - 6;
+    poly(blob(x, y, 120 * k, 50 * k, 40 + sd), ROCK_S); poly(blob(x - 6, y - 10, 110 * k, 42 * k, 40 + sd), ROCK);
+    const pr = lerp(1, .15, clamp(dry * 1.2 - i * .1)); X.fillStyle = BLUE; X.beginPath(); X.ellipse(x, y - 14, 78 * k * pr, 17 * k * pr, 0, 0, 7); X.fill(); });
+  const dim = dry > .7;
+  crab(175, surf(175) - 60, 1.35, dim); snail(380, surf(380) - 50, 1.2, dim);
+  star5(540, surf(540) - 24, 30, dim ? DK_ICE_S : CORAL, .3); star5(320, surf(320) - 22, 22, dim ? DK_ICE_S : SUN_S, 1);
+}
+// ---------- scene 4: corals and eclipses ----------
+function sCoral(t) {
+  const t0 = SC[3], out = ease((t - T_ECL + .3) / .5);
+  if (out < 1) {
+    X.fillStyle = DEEP; X.fillRect(0, 560, W, H); X.fillStyle = NIGHT; X.fillRect(0, 0, W, 560); stars(t, .8, 2, 540);
+    dashedRing(560, 450, 70, R2, 3, 18, t * .3);   // where the full moon used to be
+    X.fillStyle = BLUE_S; X.fillRect(0, 556, W, 10);
+    const fl = [[0, 1330]]; for (let x = 0; x <= W; x += 40) fl.push([x, 1300 + 24 * Math.sin(x / 110)]); fl.push([W, H], [0, H]); poly(fl, FLOOR);
+    [[200, 1300, CORAL], [330, 1310, MINT], [470, 1295, SUN], [620, 1300, CORAL], [760, 1310, MINT], [880, 1300, CORAL]].forEach(([x, y, c], i) => {
+      const br = (x0, y0, a, l, d) => { if (d > 3) return; const x1 = x0 + l * Math.cos(a), y1 = y0 + l * Math.sin(a);
+        line(x0, y0, x1, y1, c, 16 - d * 3); disc(x1, y1, 10 - d * 1.5, c); br(x1, y1, a - .45, l * .72, d + 1); br(x1, y1, a + .4, l * .7, d + 1); };
+      br(x, y, -Math.PI / 2 + .1 * Math.sin(t * .6 + i), 90, 0); });
+    // spawn: a burst rises, then stops and sinks back (no moon signal)
+    for (let i = 0; i < 40; i++) { const ph = (i * .137) % 1, k = t - t0 - .4 - ph * 1.2; if (k < 0) continue;
+      const up = Math.min(k, 1.6) * 160 - Math.max(0, k - 1.6) * 80; const x = 200 + (i * 97) % 700, y = 1200 - up;
+      X.globalAlpha = clamp(1 - Math.max(0, k - 1.6) / 2) * (1 - out); disc(x, y, 6, CREAM_S); X.globalAlpha = 1; }
+    if (out > 0) { X.globalAlpha = out; X.fillStyle = NIGHT; X.fillRect(0, 0, W, H); X.globalAlpha = 1; }
+  }
+  if (t > T_ECL - .3) {   // a solar eclipse that never comes
+    stars(t, out, 2); const p = spr(t - T_ECL + .1);
+    halo(CX, 760, 190 * p, .6); shadedDisc(CX, 760, 190 * p, SUN, SUN_S);
+    const gx = lerp(CX - 520, CX + 520, clamp((t - T_ECL) / 3.2)); dashedRing(gx, 760, 186, CREAM, 4, 30, t * .4);
+  }
+}
+// ---------- scene 5: the tilt wobbles ----------
+function sTilt(t) {
+  const t0 = SC[4]; stars(t, 1, 2);
+  const ex = CX, ey = 820, r = 200, A = 26 * ease((t - t0 - 2) / 4.5), deg = 23.4 + A * Math.sin(2 * Math.PI * (t - t0) / 2.4);
+  halo(140, ey, 60, .5); shadedDisc(140, ey, 60, SUN, SUN_S);
+  line(ex, ey - 330, ex, ey + 330, R2, 4, [16, 14]);
+  const a = deg * Math.PI / 180, dx = Math.sin(a) * 320, dy = Math.cos(a) * 320;
+  halo(ex, ey, r, .35); planet(t, ex, ey, r, 0, [-1, 0]);
+  line(ex - dx, ey + dy, ex + dx, ey - dy, CREAM, 6);
+  disc(ex + dx, ey - dy, 10, SUN);
+  X.beginPath(); X.arc(ex, ey, 260, -Math.PI / 2, -Math.PI / 2 + a, a < 0); X.strokeStyle = SUN; X.lineWidth = 5; X.stroke();
+  rise(`${Math.abs(deg).toFixed(1)}\u00b0`, F('x', 64), SUN, 640, 1110, t, t0 + .8);
+  wipe("EARTH'S TILT", F('s', 22), MIST, 640, 1082, t, t0 + .7, null, 3);
+}
+function sOutro(t) { const z = 1 - .25 * ease((t - SC[5]) / 6); sOrbit(t + 100, z); }
+
+// ---------- counters ----------
+function counters(t) {
+  if (t < T_POP + .4) return; const t1 = T_POP + .4, yo = (1 - spr(t - t1)) * -40, x = 100, y = SAFE_TOP + 10 + yo;
+  const el = kf([[T_POP, 0], [L('l2'), 0, false], [LE('l2'), 21600], [L('l3'), 21600, false], [LE('l3'), 129600], [LE('l4'), 1209600], [LE('l5'), 3.8e7], [LW('l6', .3), 3e13]], t, true);
+  X.fillStyle = SUN; X.fillRect(x - 22, y, 5, 100);
+  wipe('TIME SINCE THE MOON VANISHED', F('s', 21), MIST, x, y, t, t1, null, 3);
+  rise(fmtTime(el), F('x', el >= 1e13 ? 50 : 66), CREAM, x, y + 26, t, t1 + .1);
+  const xr = 975, tide = kf([[L('l3') + 1, 100], [LW('l3', .75), 32]], t), tag = 'HIGH TIDES';
+  wipe(tag, F('s', 21), MIST, xr - textBox(tag, F('s', 21), 3).w, y, t, t1 + .2, null, 3);
+  rise(`${Math.round(tide)}%`, F('x', 66), tide > 60 ? CREAM : SUN, xr, y + 26, t, t1 + .3, null, 0, 'r');
+  wipe('OF TODAY', F('s', 24), MIST, xr - textBox('OF TODAY', F('s', 24), 2).w, y + 108, t, t1 + .4, null, 2);
+}
+
+window.render = t => {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.fillStyle = NIGHT; X.fillRect(0, 0, W, H); X.textBaseline = 'alphabetic';
+  if (t < SC[0]) { const [mx, my] = sOrbit(t); }
+  else if (t < SC[1]) { sNight(t); label(t, [720, 560], [130, 560], 'FULL MOON', 'Gone for good', SC[0] + 1.0, SC[1] - .5); }
+  else if (t < SC[2]) { sTides(t); label(t, [540 - 170 * 1.3, 800], [130, 560], 'OCEAN BULGE', 'The Moon pulled it out', L('l3') + .3, T_SUNPULL);
+    label(t, [1010, 735], [600, 520], "SUN'S PULL", 'Only about a third', T_SUNPULL + .6, SC[2] - .4); }
+  else if (t < SC[3]) { sPools(t); label(t, [520, 1062], [430, 640], 'TIDE POOL', 'No longer refilled', LW('l4', .15), SC[3] - .4); }
+  else if (t < SC[4]) { sCoral(t); if (t < T_ECL - .4) label(t, [470, 1180], [130, 660], 'CORAL SPAWNING', 'Timed by the full moon', L('l5') + .5, T_ECL - .5);
+    else label(t, [400, 900], [110, 1060], 'SOLAR ECLIPSE', 'Never again', T_ECL + .6, SC[4] - .3); }
+  else if (t < SC[5]) { sTilt(t); label(t, [CX - 150, 680], [110, 600], 'WITHOUT THE MOON', 'Free to wobble', LW('l6', .45), SC[5] - .3); }
+  else sOutro(t);
+  rise('WHAT IF THE MOON', F('x', 92), CREAM, 540, 380, t, .35, SC[0] - .6, 0, 'c');
+  rise('DISAPPEARED?', F('x', 100), SUN, 540, 482, t, .6, SC[0] - .55, 0, 'c');
+  if (t < T_END) counters(t); subtitles(t, SAFE_L + 10, SUB_Y, 40);
+  if (t >= T_END) rise('WHAT IF?', F('x', 150), SUN, 540, 1120, t, T_END, null, 0, 'c');
+};
+Promise.all([document.fonts.load(F('x', 40)), document.fonts.load(F('s', 40))]).then(() => { window.render(0); window.READY = true; });
+</script></body></html>
