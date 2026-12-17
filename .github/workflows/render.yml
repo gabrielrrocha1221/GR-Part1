@@ -16,6 +16,9 @@ on:
         default: "4"
         required: true
 
+permissions:
+  contents: write
+
 jobs:
   render:
     runs-on: ubuntu-24.04
@@ -37,10 +40,7 @@ jobs:
           set -e
           mkdir -p "$RUNNER_TEMP/ff"
           cd "$RUNNER_TEMP/ff"
-          url=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-linux64-gpl-7.1.tar.xz
-          if ! curl -fsSL "$url" -o ff.tar.xz; then
-            curl -fsSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz -o ff.tar.xz
-          fi
+          curl -fsSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz -o ff.tar.xz
           tar xf ff.tar.xz
           bin=$(dirname "$(find . -type f -name ffmpeg -perm -u+x | head -1)")
           echo "$PWD/$bin" >> "$GITHUB_PATH"
@@ -79,3 +79,14 @@ jobs:
           name: ${{ inputs.film }}
           path: out/${{ inputs.film }}.mp4
           retention-days: 14
+
+      # Keeps only the newest render on the "renders" branch, so the repo stays small
+      - name: Save render to the renders branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/rb" && cd "$RUNNER_TEMP/rb"
+          git init -q -b renders
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp "$GITHUB_WORKSPACE/out/$FILM.mp4" .
+          git add . && git commit -q -m "Render $FILM (run $GITHUB_RUN_ID)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" renders
