@@ -40,8 +40,17 @@ jobs:
           set -e
           mkdir -p "$RUNNER_TEMP/ff"
           cd "$RUNNER_TEMP/ff"
-          curl -fsSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz -o ff.tar.xz
-          tar xf ff.tar.xz
+          ok=""
+          for url in \
+            https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-linux64-gpl-7.1.tar.xz \
+            https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz; do
+            for try in 1 2 3; do
+              rm -rf ./* || true
+              if curl -fsSL --retry 3 "$url" -o ff.tar.xz && tar xf ff.tar.xz; then ok=1; break 2; fi
+              echo "ffmpeg download failed from $url (try $try)"; sleep 5
+            done
+          done
+          [ -n "$ok" ] || { echo "Could not get ffmpeg"; exit 1; }
           bin=$(dirname "$(find . -type f -name ffmpeg -perm -u+x | head -1)")
           echo "$PWD/$bin" >> "$GITHUB_PATH"
       - run: ffmpeg -version | head -1
