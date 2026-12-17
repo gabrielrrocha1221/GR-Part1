@@ -1,0 +1,286 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What if the Sun disappeared?</title>
+<style>
+@font-face{font-family:IDX;src:url(fonts/InterDisplay-ExtraBold.otf);font-weight:800}
+@font-face{font-family:IDS;src:url(fonts/InterDisplay-SemiBold.otf);font-weight:600}
+html,body{margin:0;background:#1D2052;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// What if the Sun disappeared? Vertical Short in Lemo-Opuscar's Scale Zoom Explainer style
+// (styles/flat-space-explainer/STYLE.md). Page contract: window.READY, window.DUR, window.render(t).
+// All text stays inside the TikTok / Shorts safe zone: x 90-990 for y 330-880, x 90-900 for y 880-1390.
+const W = 1080, H = 1920, DUR = 45.5; window.DUR = DUR;
+const cv = document.getElementById('c'), X = cv.getContext('2d');
+const NIGHT='#1D2052', R1='#252A63', R2='#30367C', BLUE='#4D7CFE', BLUE_S='#3A5FD9', MINT='#3FD8AE', MINT_S='#22B38C',
+  CORAL='#FF6B5E', CORAL_S='#E14B45', SUN='#FFC84A', SUN_S='#F2A12F', CREAM='#FFF4E2', CREAM_S='#F0DCC0', MIST='#9298D4',
+  DK_OCEAN='#2C3A8A', DK_LAND='#245E6E', DK_ICE='#9298D4', DK_ICE_S='#6E74B4', DEEP='#2A3C96', FLOOR='#26245E', FLOOR_S='#1F1C4E',
+  ICEBLUE='#B8C4FF';
+const SAFE_L = 90, SAFE_R = 900, SAFE_TOP = 330, SUB_Y = 1240, ICE_CLIP = 520;
+const VO = {l1: .8, l2: 4.6, l3: 9.4, l4: 19.9, l5: 26.4, l6: 33.6};
+const VDUR = {l1: 2.195, l2: 4.189, l3: 9.165, l4: 5.554, l5: 6.587, l6: 9.659};
+const T_VAN = 3.4, T_GONE = 4.0, T_ARR = 19.6, T_DIVE0 = 25.6, T_DIVE1 = 26.8, T_WEEK = 27.2, T_YEAR = 30.6,
+  T_X0 = 33.0, T_X1 = 33.8, T_X2 = 34.8, T_END = 43.6;
+const R_ORB = 300, R_EARTH = 28, OMEGA = .12, TH0 = 2.35;
+
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, u) => a + (b - a) * u;
+const ease = u => (u = clamp(u), u * u * (3 - 2 * u)), eio = u => (u = clamp(u), .5 - .5 * Math.cos(Math.PI * u));
+const spr = u => u <= 0 ? 0 : 1 - Math.exp(-7.5 * u) * Math.cos(11 * u);
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rng = mulberry(7), U = (a, b) => a + (b - a) * rng(), pick = a => a[Math.floor(rng() * a.length)];
+const STARS = [...Array(420)].map(() => [U(-1800, 1800), U(-2600, 2600), pick([MIST, MIST, MIST, CREAM, SUN]), U(1.6, 3.6)]);
+const SPARK = [...Array(14)].map(() => [U(-900, 900), U(-1500, 1500), U(0, 6.28), U(9, 15)]);
+
+// ---------- world and camera ----------
+function earthPos(t) {
+  if (t < T_ARR) { const th = TH0 + OMEGA * t; return [R_ORB * Math.cos(th), R_ORB * Math.sin(th)]; }
+  const th = TH0 + OMEGA * T_ARR, p = [R_ORB * Math.cos(th), R_ORB * Math.sin(th)], d = t - T_ARR;
+  return [p[0] - Math.sin(th) * R_ORB * OMEGA * d, p[1] + Math.cos(th) * R_ORB * OMEGA * d];
+}
+const shellR = t => t < T_GONE ? 0 : R_ORB * (t - T_GONE) / (T_ARR - T_GONE);
+function camera(t) {
+  const bc = [0, -20], s0 = [540, 860];
+  if (t < T_ARR) return [bc, 1 + .05 * clamp(t / T_ARR), s0];
+  if (t < T_DIVE0) { const u = eio((t - T_ARR) / (T_DIVE0 - T_ARR)), e = earthPos(t);
+    return [[lerp(bc[0], e[0], u), lerp(bc[1], e[1], u)], 1.05 * Math.exp(Math.log(1.9 / 1.05) * u), s0]; }
+  const e = earthPos(t), u = eio((t - T_DIVE0) / (T_DIVE1 - T_DIVE0));
+  const z = 1.9 * Math.exp(Math.log(10.5 / 1.9) * u) * (1 + .03 * clamp((t - T_DIVE1) / 6));
+  return [e, z, [540, lerp(860, 880, u)]];
+}
+function toScreen(p, t, layer = 1) {
+  const [c, z, s0] = camera(t), zl = Math.pow(z, layer);
+  return [(p[0] - c[0] * layer) * zl + s0[0], (p[1] - c[1] * layer) * zl + s0[1], zl];
+}
+
+// ---------- drawing helpers ----------
+const circ = (x, y, r) => { X.beginPath(); X.arc(x, y, Math.max(r, 0), 0, 7); };
+function disc(x, y, r, col) { if (r <= 0) return; circ(x, y, r); X.fillStyle = col; X.fill(); }
+function ring(x, y, r, col, w) { if (r <= 0) return; circ(x, y, r); X.strokeStyle = col; X.lineWidth = w; X.setLineDash([]); X.stroke(); }
+function dashedRing(x, y, r, col, w, n = 40, phase = 0, duty = .55) {
+  if (r <= 0) return; const per = 2 * Math.PI * r / n;
+  circ(x, y, r); X.strokeStyle = col; X.lineWidth = w; X.lineCap = 'butt'; X.setLineDash([per * duty, per * (1 - duty)]);
+  X.lineDashOffset = -phase * per; X.stroke(); X.setLineDash([]);
+}
+function halo(x, y, r, k = 1) { disc(x, y, r * (1 + 1.1 * k), R1); disc(x, y, r * (1 + .55 * k), R2); }
+function shadedDisc(x, y, r, base, shade, k = .22) {   // one shade step: the shade shows as a crescent at the lower right
+  if (r < .5) return; disc(x, y, r, shade);
+  X.save(); circ(x, y, r); X.clip(); disc(x - r * k * .707, y - r * k * .707, r, base); X.restore();
+}
+function catmull(pts, steps = 8) {
+  const out = [], n = pts.length;
+  for (let i = 0; i < n; i++) { const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    for (let s = 0; s < steps; s++) { const u = s / steps, u2 = u * u, u3 = u2 * u;
+      out.push([0, 1].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u3))); } }
+  return out;
+}
+const BLOBS = {};
+function blob(cx, cy, rx, ry, seed, k = 8) {
+  if (!BLOBS[seed]) { const r = mulberry(seed); BLOBS[seed] = [...Array(k)].map(() => [.7 + .45 * r(), .7 + .45 * r()]); }
+  return catmull(BLOBS[seed].map(([a, b], i) => [cx + Math.cos(2 * Math.PI * i / k) * rx * a, cy + Math.sin(2 * Math.PI * i / k) * ry * b]));
+}
+function poly(pts, col) { X.beginPath(); pts.forEach(([x, y], i) => i ? X.lineTo(x, y) : X.moveTo(x, y)); X.closePath(); X.fillStyle = col; X.fill(); }
+const LAND = [[-.55, -.35, .42, .30, 11], [.15, .20, .38, .45, 12], [.75, -.30, .30, .22, 13], [1.25, .35, .33, .25, 14], [-1.05, .40, .28, .20, 15], [.55, .62, .20, .14, 16]];
+
+function earthLayer(t, x, y, r, ocean, land, icec) {
+  disc(x, y, r + 1, ocean);
+  const ice = clamp((t - (T_DIVE1 + .2)) / (T_YEAR + 1.2 - T_DIVE1 - .2)), rot = (t * .10) % 2.6;
+  LAND.forEach(([lx, ly, rx, ry, sd], i) => {
+    const cx = x + (((lx + rot + 1.3) % 2.6 + 2.6) % 2.6 - 1.3) * r;
+    poly(blob(cx, y + ly * r, rx * r, ry * r, sd), ice > .15 + .12 * i ? icec : land);
+  });
+  if (ice > 0) { const cap = r * (.25 + .75 * ease(ice));
+    X.fillStyle = icec; X.beginPath(); X.ellipse(x, y - r, r * 1.4, cap, 0, 0, 7); X.fill();
+    X.beginPath(); X.ellipse(x, y + r, r * 1.4, cap * .9, 0, 0, 7); X.fill(); }
+}
+function earth(t, x, y, r, sx, sy) {   // flat Earth: day side lit until the dark front passes, then night, then ice
+  X.save(); circ(x, y, r); X.clip();
+  earthLayer(t, x, y, r, DK_OCEAN, DK_LAND, DK_ICE);
+  if (t < T_ARR + .6) {
+    const z = camera(t)[1], rs = t >= T_GONE ? shellR(t) * z : 0;
+    X.save(); X.beginPath(); X.rect(0, 0, W, H); X.arc(sx, sy, rs, 0, 7, true); X.clip('evenodd');   // outside the dark front
+    earthLayer(t, x, y, r, BLUE_S, MINT_S, CREAM_S);
+    let dx = sx - x, dy = sy - y; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+    circ(x + dx * r * .55, y + dy * r * .55, r); X.clip();   // the side facing the Sun
+    earthLayer(t, x, y, r, BLUE, MINT, CREAM);
+    X.restore();
+  }
+  X.restore();
+}
+function textBox(s, font, track = 0) {
+  X.font = font; X.letterSpacing = track + 'px'; const m = X.measureText(s);
+  return { w: m.width, a: m.fontBoundingBoxAscent, h: m.fontBoundingBoxAscent + m.fontBoundingBoxDescent };
+}
+function rise(s, font, col, x, y, t, tIn, tOut = null, track = 0, anchor = 'l') {   // big words rise from below their baseline through a clip
+  if (t < tIn) return; let p = spr(t - tIn);
+  if (tOut !== null && t > tOut) p = 1 - ease((t - tOut) / .35);
+  if (p <= 0) return;
+  const b = textBox(s, font, track), x0 = anchor === 'c' ? x - b.w / 2 : anchor === 'r' ? x - b.w : x;
+  X.save(); X.beginPath(); X.rect(x0 - 4, y, b.w + 8, b.h); X.clip();
+  X.font = font; X.letterSpacing = track + 'px'; X.fillStyle = col; X.textBaseline = 'alphabetic';
+  X.fillText(s, x0, y + b.a + (1 - p) * b.h); X.restore(); X.letterSpacing = '0px';
+}
+function wipe(s, font, col, x, y, t, tIn, tOut = null, track = 0, dur = .45) {   // labels wipe left to right
+  if (t < tIn) return; let p = ease((t - tIn) / dur);
+  if (tOut !== null && t > tOut) p = 1 - ease((t - tOut) / .3);
+  if (p <= 0) return;
+  const b = textBox(s, font, track);
+  X.save(); X.beginPath(); X.rect(x, y, b.w * p + 1, b.h); X.clip();
+  X.font = font; X.letterSpacing = track + 'px'; X.fillStyle = col; X.fillText(s, x, y + b.a); X.restore(); X.letterSpacing = '0px';
+}
+const F = (w, px) => `${w === 'x' ? 800 : 600} ${px}px ${w === 'x' ? 'IDX' : 'IDS'}`;
+function label(t, target, at, tag, line, tIn, tOut) {   // leader line, a small-caps tag, one cream line
+  if (t < tIn || t > tOut + .4) return; let p = ease((t - tIn) / .25);
+  if (t > tOut) p = 1 - ease((t - tOut) / .3);
+  if (p <= 0) return;
+  const ex = lerp(target[0], at[0], p), ey = lerp(target[1], at[1] + 30, p);
+  X.beginPath(); X.moveTo(target[0], target[1]); X.lineTo(ex, ey); X.strokeStyle = CREAM; X.lineWidth = 2.5; X.stroke();
+  disc(target[0], target[1], 6 * p, SUN);
+  wipe(tag, F('s', 22), MIST, at[0], at[1] - 34, t, tIn + .15, tOut, 3);
+  wipe(line, F('s', 34), CREAM, at[0], at[1], t, tIn + .25, tOut);
+}
+
+// ---------- subtitles ----------
+const CUES_SRC = {
+  l1: ['What if the Sun just... disappeared?'],
+  l2: ['At first, nothing happens.', 'The Sun is still shining in your sky.'],
+  l3: ['Its last light takes', '8 minutes 20 seconds to reach us.', 'Gravity travels at the same speed,', 'so Earth keeps circling an empty spot.'],
+  l4: ['Then the last light lands.', 'The sky goes black,', 'and Earth flies off in a straight line.'],
+  l5: ['Within a week, the surface', 'falls below -18\u00b0C.', 'After a year, -73\u00b0C.'],
+  l6: ['But under the ice, the deep ocean', 'stays liquid for thousands of years.', 'And life around volcanic vents', 'keeps going, in total darkness.'],
+};
+const CUES = [];
+for (const k in CUES_SRC) { const ch = CUES_SRC[k], words = ch.reduce((a, c) => a + c.split(' ').length, 0); let tt = VO[k];
+  for (const c of ch) { const span = VDUR[k] * c.split(' ').length / words; CUES.push([tt, tt + span + .25, c]); tt += span; } }
+for (let i = 0; i < CUES.length - 1; i++) CUES[i][1] = Math.min(CUES[i][1], CUES[i + 1][0]);
+function subtitles(t) {
+  for (const [a, b, s] of CUES) if (a <= t && t < b) {
+    const f = F('s', 40), bx = textBox(s, f), p = clamp((t - a) / .16), x = SAFE_L + 10, y = SUB_Y;
+    if (p > .3) { X.fillStyle = NIGHT; X.fillRect(x - 34, y - 10, bx.w + 52, 72); }
+    X.fillStyle = SUN; X.fillRect(x - 26, y + 4, 5, 48);
+    X.save(); X.beginPath(); X.rect(x, y, bx.w + 4, bx.h); X.clip();
+    X.font = f; X.fillStyle = CREAM; X.fillText(s, x, y + bx.a + (1 - p) * bx.h); X.restore();
+  }
+}
+
+// ---------- counters ----------
+function fmtTime(s) {
+  const pl = (n, w) => `${n.toLocaleString('en-US')} ${w}${n > 1 ? 'S' : ''}`;
+  if (s < 3600) return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  if (s < 86400) return pl(Math.floor(s / 3600), 'HOUR');
+  if (s < 604800) return pl(Math.floor(s / 86400), 'DAY');
+  if (s < 2.6e6) return pl(Math.floor(s / 604800), 'WEEK');
+  if (s < 3.15e7) return pl(Math.max(1, Math.floor(s / 2.63e6)), 'MONTH');
+  const y = Math.floor(s / 3.15e7); return y >= 1000 ? '1,000+ YEARS' : pl(y, 'YEAR');
+}
+const expseg = (t, a, b, v0, v1) => Math.exp(lerp(Math.log(v0), Math.log(v1), eio((t - a) / (b - a))));
+function elapsed(t) {
+  if (t < T_VAN) return 0; if (t < T_ARR) return 500 * (t - T_VAN) / (T_ARR - T_VAN);
+  if (t < T_DIVE0) return expseg(t, T_ARR, T_DIVE0, 500, 10800); if (t < T_WEEK) return expseg(t, T_DIVE0, T_WEEK, 10800, 604800);
+  if (t < T_YEAR - .8) return 604800; if (t < T_YEAR) return expseg(t, T_YEAR - .8, T_YEAR, 604800, 3.16e7);
+  if (t < 36) return 3.16e7; if (t < 37.4) return expseg(t, 36, 37.4, 3.16e7, 3.2e10); return 3.2e10;
+}
+function temp(t) {
+  if (t < T_ARR) return 15; if (t < T_DIVE0) return lerp(15, 13, ease((t - T_ARR) / (T_DIVE0 - T_ARR)));
+  if (t < T_WEEK) return lerp(13, -18, eio((t - T_DIVE0) / (T_WEEK - T_DIVE0))); if (t < T_YEAR - .8) return -18;
+  if (t < T_YEAR) return lerp(-18, -73, eio((t - T_YEAR + .8) / .8)); return -73;
+}
+function counters(t) {
+  if (t < 3.3) return; const yo = (1 - spr(t - 3.3)) * -40, x = 100, y = SAFE_TOP + 10 + yo;
+  X.fillStyle = SUN; X.fillRect(x - 22, y, 5, 100);
+  wipe('TIME SINCE THE SUN VANISHED', F('s', 21), MIST, x, y, t, 3.3, null, 3);
+  rise(fmtTime(elapsed(t)), F('x', 66), CREAM, x, y + 26, t, 3.4);
+  const xr = 975, tc = temp(t), tf = tc * 9 / 5 + 32, tag = 'EARTH AVG TEMP';
+  wipe(tag, F('s', 21), MIST, xr - textBox(tag, F('s', 21), 3).w, y, t, 3.5, null, 3);
+  rise(`${Math.round(tc)}\u00b0C`, F('x', 66), tc > 0 ? CREAM : tc > -40 ? MIST : ICEBLUE, xr, y + 26, t, 3.6, null, 0, 'r');
+  rise(`${Math.round(tf)}\u00b0F`, F('s', 30), MIST, xr, y + 108, t, 3.7, null, 0, 'r');
+}
+
+// ---------- scenes ----------
+function stars(t) {
+  for (const [px, py, col, r] of STARS) { const [x, y] = toScreen([px, py], t, .18); if (x > -10 && x < W + 10 && y > -10 && y < H + 10) disc(x, y, r, col); }
+  for (const [px, py, ph, sz] of SPARK) { const [x, y] = toScreen([px, py], t, .18);
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+    const k = sz * (1 + .16 * Math.sin(2 * Math.PI * .3 * t + ph)), q = k * .22;   // sparkles breathe slowly
+    poly([[x, y - k], [x + q, y - q], [x + k, y], [x + q, y + q], [x, y + k], [x - q, y + q], [x - k, y], [x - q, y - q]], CREAM); }
+}
+function space(t) {
+  stars(t);
+  const [sx, sy, z] = toScreen([0, 0], t);
+  const ov = t < T_ARR + .6 ? 1 : 1 - ease((t - T_ARR - .6) / .6);
+  if (ov > 0 && t < T_DIVE0) dashedRing(sx, sy, R_ORB * z, R2, 3 * ov + .5, 72, t * .3);
+  const rs = 92 * z;
+  if (t < T_GONE) {
+    if (t < T_VAN) { halo(sx, sy, rs, 1 + .03 * Math.sin(2 * Math.PI * .5 * t)); shadedDisc(sx, sy, rs, SUN, SUN_S); }
+    else { const u = (t - T_VAN) / (T_GONE - T_VAN);   // a small swell, then collapse to a point
+      const sc = u < .35 ? 1 + .12 * Math.sin(Math.PI * clamp(u / .35)) : 1.12 * (1 - ease((u - .35) / .65));
+      halo(sx, sy, rs * sc, sc); shadedDisc(sx, sy, rs * sc, SUN, SUN_S); }
+  }
+  if (t >= T_GONE - .1 && t < T_DIVE0) { const p = spr(t - T_GONE + .1);   // the empty spot locks with a spring
+    dashedRing(sx, sy, 60 * z * p, SUN, 3.5, 18, t * .5); disc(sx, sy, 5 * p, SUN); }
+  if (t >= T_GONE && t < T_ARR + 3) { const r = shellR(t) * z;   // the dark front: light and gravity at the same speed
+    if (r > 4) { const fw = t < T_ARR + 1.5 ? 1 : 1 - ease((t - T_ARR - 1.5) / 1.5);
+      ring(sx, sy, r, SUN, 5 * fw + .5); dashedRing(sx, sy, r + 14, MINT, 4 * fw + .5, 60, -t * .6); } }
+  const e = earthPos(t), [ex, ey, ez] = toScreen(e, t), re = R_EARTH * ez;
+  if (t < T_ARR + .3) disc(ex, ey, re * 1.35, R1);
+  earth(t, ex, ey, re, sx, sy);
+  if (t > T_ARR && t < T_DIVE0) { const p0 = earthPos(T_ARR);
+    for (let i = 0; i < 24; i++) { const [qx, qy] = toScreen([lerp(p0[0], e[0], i / 24), lerp(p0[1], e[1], i / 24)], t); disc(qx, qy, 4, SUN); } }
+  return [sx, sy, ex, ey, re];
+}
+function section(t) {   // cross-section: night sky, the ice lid, the deep ocean, a vent with life
+  const u = eio((t - T_X1) / (T_X2 - T_X1)), creep = 1 + .04 * clamp((t - T_X2) / 9), cy = 1000, Y = y => (y - cy) * creep + cy;
+  const iceTop = lerp(ICE_CLIP, 640, u), iceBot = lerp(2000, 830, u);
+  X.fillStyle = NIGHT; X.fillRect(0, 0, W, H);
+  for (const [px, py, col, r] of STARS.slice(0, 160)) { const x = ((px * .35) % W + W) % W, y = ((py * .25) % 600 + 600) % 600; if (y < iceTop - 6) disc(x, y, r * .9, col); }
+  X.fillStyle = DEEP; X.fillRect(0, Y(iceBot), W, H);
+  const fl = [[0, Y(1620)]]; for (let x = 0; x <= W + 40; x += 40) fl.push([x, Y(1620 + 40 * Math.sin(x / 140) + 18 * Math.sin(x / 47))]);
+  fl.push([W, H], [0, H]); poly(fl, FLOOR);
+  const vx = 700, vy = Y(1400), pulse = 1 + .04 * Math.sin(2 * Math.PI * .4 * t);
+  disc(vx, vy, 240 * pulse * creep, '#2E44A8'); disc(vx, vy, 150 * pulse * creep, '#3650BC');
+  const ch = [[vx - 70, Y(1660)], [vx - 40, Y(1430)], [vx - 22, Y(1400)], [vx + 22, Y(1400)], [vx + 44, Y(1440)], [vx + 80, Y(1660)]];
+  poly(ch, FLOOR_S); poly([...ch.slice(0, 4), [vx, Y(1660)]], '#332E70');
+  disc(vx, Y(1402), 16, CORAL); disc(vx - 4, Y(1398), 9, SUN);
+  for (let i = 0; i < 14; i++) { const ph = (t * .22 + i / 14) % 1; disc(vx + 20 * Math.sin(i * 1.7 + t * .8) * ph, Y(1390 - ph * 520), 5 * (1 - ph) + 1.5, CREAM_S); }
+  [[560, 110], [590, 140], [618, 95], [790, 125], [822, 150], [850, 100], [880, 80]].forEach(([wx, hh], i) => {
+    const by = Y(1625 + 10 * Math.sin(wx / 140)), sw = 10 * Math.sin(2 * Math.PI * .35 * t + i), tx = wx + sw, ty = by - hh * creep;
+    X.lineCap = 'butt'; X.beginPath(); X.moveTo(wx, by); X.lineTo(tx, ty); X.strokeStyle = MINT_S; X.lineWidth = 14; X.stroke();
+    X.beginPath(); X.moveTo(wx - 3, by); X.lineTo(tx - 3, ty); X.strokeStyle = MINT; X.lineWidth = 8; X.stroke();
+    disc(tx, ty, 11, CORAL); disc(tx - 3, ty - 3, 6, i % 2 ? CORAL_S : CORAL); });
+  for (let i = 0; i < 5; i++) { const a = t * .5 + i * 1.3, x = vx + 150 * Math.cos(a) * (.6 + .1 * i), y = Y(1450) + 60 * Math.sin(a * 1.3);
+    X.fillStyle = CORAL_S; X.beginPath(); X.ellipse(x, y, 10, 5, 0, 0, 7); X.fill();
+    X.fillStyle = CORAL; X.beginPath(); X.ellipse(x - 1, y - 2, 8, 4, 0, 0, 7); X.fill(); }
+  X.fillStyle = DK_ICE_S; X.fillRect(0, iceTop, W, iceBot - iceTop);
+  X.fillStyle = DK_ICE; X.fillRect(0, iceTop, W, (iceBot - iceTop) * .72);
+  X.strokeStyle = DK_ICE_S; X.lineWidth = 4;
+  for (let i = 0; i < 7; i++) { const x0 = 80 + i * 150; X.beginPath(); X.moveTo(x0, iceTop + 30); X.lineTo(x0 + 30, iceTop + 90); X.lineTo(x0 + 12, iceTop + 140); X.stroke(); }
+}
+
+window.render = t => {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.fillStyle = NIGHT; X.fillRect(0, 0, W, H); X.textBaseline = 'alphabetic';
+  if (t < T_X1) {
+    const [sx, sy, ex, ey, re] = space(t);
+    if (t >= T_X0) { const u = eio((t - T_X0) / (T_X1 - T_X0)), rr = lerp(re * .3, 1400, u);   // the ice closes over the frame, below the counters
+      X.save(); X.beginPath(); X.rect(0, ICE_CLIP, W, H); X.clip(); disc(ex, ey, rr * 1.06, DK_ICE_S); disc(ex, ey, rr, DK_ICE); X.restore(); }
+    label(t, [sx, sy], [sx + 120, sy - 210], 'WHERE THE SUN WAS', 'Gone. Its light isn\u2019t yet.', 4.5, 8.7);
+    if (t >= 9.4 && t < 18.6) {
+      label(t, [ex + re * .7, ey - re * .7], [Math.min(ex + 40, 480), Math.max(ey - 150, 540)], 'EARTH', '8 min 20 s behind the news', 9.6, 13.8);
+      const r = shellR(t), [ax, ay] = toScreen([r * Math.cos(-1.9), r * Math.sin(-1.9)], t);
+      label(t, [sx + (ax - sx) * 1.04, sy + (ay - sy) * 1.04], [110, 1110], 'GRAVITY', 'moves at the speed of light', 14.2, 18.4);
+    }
+    label(t, [ex, ey - re], [Math.max(110, Math.min(ex - 160, 420)), Math.max(ey - 170, 560)], 'EARTH', 'No Sun to circle. Straight line.', 21.6, 25.2);
+    label(t, [ex + re * .55, ey + re * .55], [460, 1150], 'OCEANS', 'Freezing from the top down', 29.0, 32.6);
+    if (t > 3.6 && t < 25.6) wipe('NOT TO SCALE', F('s', 18), MIST, SAFE_L + 10, SUB_Y - 46, t, 3.8, null, 3);
+  } else {
+    section(t);
+    label(t, [300, 700], [110, 576], 'ICE', 'A lid that keeps the heat in', 35.0, 38.0);
+    label(t, [300, 1080], [110, 960], 'DEEP OCEAN', 'Still liquid', 37.4, 41.0);
+    label(t, [700, 1398], [400, 1150], 'VOLCANIC VENT', 'Heat from inside the Earth', 39.6, 43.2);
+  }
+  rise('WHAT IF THE SUN', F('x', 92), CREAM, 540, 380, t, .35, 2.9, 0, 'c');
+  rise('DISAPPEARED?', F('x', 100), SUN, 540, 482, t, .6, 2.95, 0, 'c');
+  counters(t); subtitles(t);
+  if (t >= T_END) rise('WHAT IF?', F('x', 150), SUN, 540, 1120, t, T_END, null, 0, 'c');
+};
+Promise.all([document.fonts.load(F('x', 40)), document.fonts.load(F('s', 40))]).then(() => { window.render(0); window.READY = true; });
+</script></body></html>

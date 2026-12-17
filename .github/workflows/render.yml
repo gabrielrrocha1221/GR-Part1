@@ -1,0 +1,81 @@
+name: Render film
+
+on:
+  workflow_dispatch:
+    inputs:
+      film:
+        description: Folder name under films/
+        default: sun-disappeared
+        required: true
+      size:
+        description: Frame size
+        default: 1080x1920
+        required: true
+      workers:
+        description: Parallel browser workers
+        default: "4"
+        required: true
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      FILM: ${{ inputs.film }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get Lemo-Opuscar
+        run: git clone --depth 1 https://github.com/lemomo-ai/lemo-opuscar.git engine
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install ffmpeg 7 (static build)
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/ff"
+          cd "$RUNNER_TEMP/ff"
+          url=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-linux64-gpl-7.1.tar.xz
+          if ! curl -fsSL "$url" -o ff.tar.xz; then
+            curl -fsSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz -o ff.tar.xz
+          fi
+          tar xf ff.tar.xz
+          bin=$(dirname "$(find . -type f -name ffmpeg -perm -u+x | head -1)")
+          echo "$PWD/$bin" >> "$GITHUB_PATH"
+      - run: ffmpeg -version | head -1
+
+      - name: Install renderer packages and headless browser
+        working-directory: engine
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          node node_modules/playwright-core/cli.js install --with-deps chromium-headless-shell
+
+      - name: Render frames
+        id: render
+        working-directory: engine
+        run: |
+          mkdir -p films
+          cp -r "../films/$FILM" "films/$FILM"
+          start=$(date +%s)
+          node core/render/video.mjs "films/$FILM" --size "${{ inputs.size }}" --fps 24 --workers "${{ inputs.workers }}" --out "$RUNNER_TEMP/video.mp4"
+          end=$(date +%s)
+          echo "render_seconds=$((end-start))" >> "$GITHUB_OUTPUT"
+
+      - name: Add sound
+        working-directory: engine
+        run: |
+          mkdir -p ../out
+          sh core/render/mux.sh "$RUNNER_TEMP/video.mp4" "../films/$FILM/mix.flac" "../out/$FILM.mp4" 24 0
+
+      - name: Timing summary
+        run: |
+          echo "Frame render took ${{ steps.render.outputs.render_seconds }} s on $(nproc) cores" | tee -a "$GITHUB_STEP_SUMMARY"
+          ffprobe -v error -show_entries format=duration -of csv=p=0 "out/$FILM.mp4" | sed 's/^/Film length (s): /' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.film }}
+          path: out/${{ inputs.film }}.mp4
+          retention-days: 14
