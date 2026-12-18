@@ -1,0 +1,138 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What if Earth had rings like Saturn?</title>
+<style>
+@font-face{font-family:IDX;src:url(fonts/InterDisplay-ExtraBold.otf);font-weight:800}
+@font-face{font-family:IDS;src:url(fonts/InterDisplay-SemiBold.otf);font-weight:600}
+html,body{margin:0;background:#1D2052;overflow:hidden} canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>const W = 1080, H = 1920;</script>
+<script src="data.js"></script>
+<script src="lib.js"></script>
+<script>
+// What if Earth had rings like Saturn? Vertical Short. Text stays in the TikTok / Shorts safe zone:
+// x 90-990 for y 330-880, x 90-900 for y 880-1390.
+const SAFE_L = 90, SUB_Y = 1240, CX = 540, SPIN = 7;
+const T_POP = LW('l1', .55), T_ZOOM = LW('l2', .25), T_DUST = LW('l2', .5), T_HOUSE = LW('l2', .82), T_REACH = LW('l3', .05), T_THIN = LW('l3', .68),
+      T_ARCH = LW('l4', .55), T_NIGHT = LW('l5', .05), T_GLOW = LW('l5', .5), T_SHADOW = LW('l6', .3), T_COLD = LW('l6', .75), T_END = LE('l7') + .5;
+const SC = [L('l2'), L('l3'), L('l4'), L('l5'), L('l6'), L('l7')];
+const BANDS = [[1.55, .09, CREAM_S], [1.72, .07, SAND], [1.86, .03, null], [1.98, .1, CREAM], [2.16, .05, MIST]];   // radius, width (in planet radii), colour
+
+function hexRgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function mixc(a, b, u) { const A = hexRgb(a), B = hexRgb(b); u = clamp(u); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], u))).join(',')})`; }
+// rings around a planet: half = 'back' (upper arc) or 'front' (lower arc); flat = ry / rx; p = 0..1 how much of the ring is drawn
+function rings(x, y, r, tilt, flat, half, p = 1, k = 1) {
+  if (p <= 0) return; const a0 = half === 'back' ? Math.PI : 0, a1 = a0 + Math.PI * Math.min(1, p * 2 - (half === 'back' ? 0 : 1));
+  if (a1 <= a0) return;
+  for (const [rr, w, col] of BANDS) { if (!col) continue; const R = rr * r * k;
+    X.beginPath(); X.ellipse(x, y, R, Math.max(R * flat, .5), tilt, a0, a1); X.strokeStyle = col; X.lineWidth = Math.max(w * r * k * (flat * 2.2 + .25), 1.5); X.lineCap = 'butt'; X.stroke(); }
+}
+function saturn(x, y, r, t, flat = .3, tilt = -.35, p = 1) {
+  rings(x, y, r, tilt, flat, 'back', p);
+  shadedDisc(x, y, r, SAND, SAND_S);
+  X.save(); circ(x, y, r); X.clip(); X.translate(x, y); X.rotate(tilt);
+  [[-.55, .12, SAND_S], [-.2, .08, CREAM_S], [.25, .1, SAND_S], [.6, .07, CREAM_S]].forEach(([b, w, c]) => { X.fillStyle = c; X.globalAlpha = .55; X.fillRect(-r, b * r, 2 * r, w * r); });
+  X.restore(); X.globalAlpha = 1;
+  rings(x, y, r, tilt, flat, 'front', p);
+}
+function ringedEarth(t, x, y, r, p, tilt = -.3, flat = .28) {
+  rings(x, y, r, tilt, flat, 'back', p); halo(x, y, r, .3); planet(t, x, y, r, 0, [-1, -.6]); rings(x, y, r, tilt, flat, 'front', p);
+}
+function hill(base, amp, f, ph, col) { const p = [[-20, H]]; for (let x = -20; x <= W + 20; x += 30) p.push([x, base + amp * Math.sin(x / f + ph)]); p.push([W + 20, H]); poly(p, col); }
+function tree(x, y, s, col, colS) { line(x, y, x, y - 90 * s, ROCK_S, 14 * s); poly(blob(x, y - 120 * s, 56 * s, 48 * s, 40 + Math.round(x)), colS); poly(blob(x - 6 * s, y - 128 * s, 46 * s, 38 * s, 40 + Math.round(x)), col); }
+
+// ---------- scene 0: Earth gets rings ----------
+function sOpen(t, z = 1, ey = 1000, always = false) {
+  stars(t, 1, 2);
+  const r = 165 * z, p = always ? 1 : ease((t - T_POP) / 1.1);
+  ringedEarth(t * SPIN, CX, ey, r, p);
+  if (!always && t > T_POP + .9) { const s = spr(t - T_POP - .9); sparkle(CX + 2.1 * r, ey - .2 * r, 26 * s, SUN); sparkle(CX - 2 * r, ey + .55 * r, 18 * s, CREAM); }
+}
+// ---------- scene 1: what the rings are made of ----------
+function chunk(x, y, s, seed, col, colS) { poly(blob(x + s * .12, y + s * .12, s, s * .8, seed), colS); poly(blob(x, y, s, s * .8, seed), col); }
+function sChunks(t) {
+  stars(t, 1, 1);
+  const sx = 260, sy = 520, z = ease((t - T_ZOOM) / .8);
+  saturn(sx, sy, 70, t, .3, -.3);
+  const zx = 560, zy = 860, zr = 330 * spr(t - T_ZOOM);
+  if (zr > 0) {
+    X.globalAlpha = z; line(sx + 130, sy + 30, zx - zr * .7, zy - zr * .7, CREAM, 3, [10, 8]); disc(sx + 130, sy + 30, 10, SUN); X.globalAlpha = 1;
+    disc(zx, zy, zr + 10, R2); disc(zx, zy, zr, R1);
+    X.save(); circ(zx, zy, zr); X.clip();
+    const r = mulberry(3);
+    for (let i = 0; i < 70; i++) { const x = zx - 340 + ((r() * 680 + t * (10 + r() * 20)) % 680), y = zy - 330 + r() * 660; disc(x, y, 2 + r() * 2, i % 3 ? CREAM_S : MIST); }   // dust
+    for (let i = 0; i < 14; i++) { const x = zx - 360 + ((r() * 720 + t * (14 + r() * 12)) % 720), y = zy - 300 + r() * 600, s = 10 + r() * 34; chunk(x, y, s, 50 + i, ICEBLUE, MIST); }
+    const hp = spr(t - T_HOUSE);   // a big chunk next to a house for scale
+    if (hp > 0) { chunk(zx + 60, zy + 40, 120 * Math.min(hp, 1.05), 99, CREAM, ICEBLUE);
+      const hx = zx - 190, hy = zy + 160; X.globalAlpha = clamp(hp); rrect(hx, hy - 90, 140, 90, 4, ROCK); poly([[hx - 12, hy - 88], [hx + 70, hy - 150], [hx + 152, hy - 88]], CORAL_S);
+      rrect(hx + 24, hy - 64, 26, 30, 3, SUN); rrect(hx + 88, hy - 64, 26, 30, 3, SUN); X.globalAlpha = 1; }
+    X.restore(); ring(zx, zy, zr + 4, CREAM, 4);
+  }
+}
+// ---------- scene 2: wide but thin ----------
+function sSize(t) {
+  stars(t, 1, 1);
+  const thin = eio((t - T_THIN) / 1.4), flat = lerp(.3, .015, thin), tilt = lerp(-.25, 0, thin);
+  saturn(CX, 700, 110, t, flat, tilt);
+  const bx = 110, bw = 860, by = 1000, v = kf([[T_REACH + .4, 0], [LW('l3', .5), 175000]], t);
+  wipe('RINGS REACH FROM THE PLANET', F('s', 24), MIST, bx, by - 42, t, T_REACH + .2, null, 3);
+  if (t > T_REACH + .3) { rrect(bx, by, Math.max(34, bw * v / 175000), 34, 17, SUN);
+    rise(`${(Math.round(v / 1000) * 1000).toLocaleString('en-US')} MILES`, F('x', 40), CREAM, bx, by + 46, t, T_REACH + .5); }
+  wipe('BUT OFTEN ONLY', F('s', 24), MIST, bx, by + 108, t, T_THIN, null, 3);
+  rise('ABOUT 30 FEET THICK', F('x', 40), CORAL, bx, by + 140, t, T_THIN + .3);
+}
+// ---------- scene 3 + 4: the arch in the sky, day then night ----------
+function sArch(t, night = 0) {
+  const glow = night * ease((t - T_GLOW) / 1.2);
+  stars(t, .25 + .75 * night, 1, 1000);
+  if (night > 0) { X.globalAlpha = night; moonDisc(880, 470, 44); X.globalAlpha = 1; }
+  else { halo(880, 540, 52, .5); shadedDisc(880, 540, 52, SUN, SUN_S); }
+  const p = night ? 1 : eio((t - T_ARCH) / 1.8), cx = CX, cy = 1560, a0 = Math.PI * 1.02, a1 = lerp(a0, Math.PI * 1.98, p);
+  if (glow > 0) { X.globalAlpha = .25 * glow; X.beginPath(); X.arc(cx, cy, 900, a0, a1); X.strokeStyle = CREAM; X.lineWidth = 220; X.stroke(); X.globalAlpha = 1; }
+  [[960, 26, CREAM_S], [928, 18, SAND], [880, 34, CREAM], [836, 14, MIST]].forEach(([rr, w, col]) => {
+    X.beginPath(); X.arc(cx, cy, rr, a0, a1); X.strokeStyle = night ? mixc(col, CREAM, glow * .5) : col; X.lineWidth = w; X.lineCap = 'butt'; X.stroke(); });
+  hill(1070, 30, 160, .8, mixc(MINT_S, R1, night * .7)); hill(1130, 22, 120, 2.4, mixc(MINT, R2, night * .7));
+  [[200, 1100, 1], [380, 1115, .8], [880, 1105, .9]].forEach(([x, y, s]) => tree(x, y, s, mixc(MINT, R2, night * .6), mixc(MINT_S, R1, night * .6)));
+  rrect(560, 1010, 160, 110, 6, ROCK); poly([[546, 1012], [640, 946], [734, 1012]], CORAL_S);
+  rrect(596, 1040, 30, 36, 3, SUN); rrect(654, 1040, 30, 36, 3, SUN);
+  if (night) {   // how bright the night sky gets
+    const bx = 110, bw = 600, by = 420;
+    wipe('NIGHT SKY TODAY', F('s', 22), MIST, bx, by - 40, t, T_NIGHT + .6, null, 3);
+    rrect(bx, by, Math.max(30, bw * .2 * ease((t - T_NIGHT - .7) / .5)), 28, 14, MIST);
+    wipe('WITH RINGS', F('s', 22), MIST, bx, by + 50, t, T_GLOW, null, 3);
+    rrect(bx, by + 90, Math.max(30, bw * .9 * ease((t - T_GLOW - .1) / 1)), 28, 14, CREAM);
+  }
+}
+// ---------- scene 5: the rings' winter shadow ----------
+function sShadow(t) {
+  stars(t, 1, 1);
+  const sx = 110, ex = 640, ey = 820, r = 180, tilt = -.41, sh = ease((t - T_SHADOW) / 1), cold = ease((t - T_COLD) / .8);
+  halo(sx, ey, 60, .6); shadedDisc(sx, ey, 60, SUN, SUN_S);
+  for (let i = 0; i < 5; i++) { const y = ey - 160 + i * 80, k = (t * .7 + i * .21) % 1; X.globalAlpha = .45 * Math.sin(Math.PI * k); line(sx + 80 + k * 200, y, sx + 140 + k * 200, y, SUN, 4); } X.globalAlpha = 1;
+  rings(ex, ey, r, tilt, .26, 'back'); halo(ex, ey, r, .3); planet(T_SHADOW * SPIN, ex, ey, r, 0, [-1, 0]);
+  if (sh > 0) { X.save(); circ(ex, ey, r); X.clip(); X.translate(ex, ey); X.rotate(tilt); X.globalAlpha = .8 * sh; X.fillStyle = NIGHT;
+    X.fillRect(-r * 1.2, r * .28, r * 2.4, r * .38); X.globalAlpha = .4 * sh; X.fillRect(-r * 1.2, r * .2, r * 2.4, r * .55); X.restore(); X.globalAlpha = 1; }
+  rings(ex, ey, r, tilt, .26, 'front');
+  if (cold > 0) { const rr = mulberry(6); for (let i = 0; i < 16; i++) { const x = ex - 160 + rr() * 320, y = ey + 40 + ((rr() * 200 + t * 40) % 200);
+    if (Math.hypot(x - ex, y - ey) > r - 8) continue; X.globalAlpha = cold; sparkle(x, y, 8, CREAM); } X.globalAlpha = 1; }
+}
+function sOutro(t) { const z = 1 - .12 * ease((t - SC[5]) / 6); sOpen(t, z, 800, true); }
+
+window.render = t => {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.fillStyle = NIGHT; X.fillRect(0, 0, W, H); X.textBaseline = 'alphabetic';
+  if (t < SC[0]) sOpen(t);
+  else if (t < SC[1]) { sChunks(t); label(t, [660, 720], [600, 470], 'DUST', 'The smallest bits', T_DUST, T_HOUSE - .1);
+    label(t, [600, 900], [560, 470], 'ICE CHUNKS', 'As big as a house', T_HOUSE + .3, SC[1] - .3); }
+  else if (t < SC[2]) sSize(t);
+  else if (t < SC[3]) { sArch(t); label(t, [CX, 1560 - 880], [110, 470], 'THE RINGS FROM THE U.S.', 'A giant arch across the sky', T_ARCH + 1.6, SC[3] - .3); }
+  else if (t < SC[4]) sArch(t, ease((t - T_NIGHT) / .8));
+  else if (t < SC[5]) { sShadow(t); label(t, [640 + 30, 820 + 110], [130, 1080], 'RING SHADOW', 'Darker, colder winters', T_SHADOW + .6, SC[5] - .3); }
+  else sOutro(t);
+  rise('WHAT IF EARTH', F('x', 88), CREAM, 540, 372, t, .35, SC[0] - .6, 0, 'c');
+  rise('HAD RINGS', F('x', 104), SUN, 540, 468, t, .6, SC[0] - .55, 0, 'c');
+  rise('LIKE SATURN?', F('x', 104), SUN, 540, 574, t, .75, SC[0] - .5, 0, 'c');
+  subtitles(t, SAFE_L + 10, SUB_Y, 40);
+  if (t >= T_END) rise('WHAT IF?', F('x', 150), SUN, 540, 1220, t, T_END, null, 0, 'c');
+};
+Promise.all([document.fonts.load(F('x', 40)), document.fonts.load(F('s', 40))]).then(() => { window.render(0); window.READY = true; });
+</script></body></html>
