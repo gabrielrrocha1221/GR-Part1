@@ -1,0 +1,176 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What if the oceans disappeared?</title>
+<style>
+@font-face{font-family:IDX;src:url(fonts/InterDisplay-ExtraBold.otf);font-weight:800}
+@font-face{font-family:IDS;src:url(fonts/InterDisplay-SemiBold.otf);font-weight:600}
+html,body{margin:0;background:#1D2052;overflow:hidden} canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>const W = 1080, H = 1920;</script>
+<script src="data.js"></script>
+<script src="lib.js"></script>
+<script>
+// What if the oceans disappeared? Vertical Short. Text stays in the TikTok / Shorts safe zone:
+// x 90-990 for y 330-880, x 90-900 for y 880-1390.
+const SAFE_L = 90, SAFE_TOP = 330, SUB_Y = 1240, CX = 540, SPIN = 7, FLOOR_C = '#8C6B4F', FLOOR_D = '#6E523E';
+const T_POP = LW('l1', .78), T_GRID = LW('l2', .12), T_WATER = LW('l2', .58), T_DRAIN = LW('l3', .06), T_RIDGE = LW('l3', .3),
+      T_MK = LW('l4', .04), T_EV = LW('l4', .76), T_CLOUD = LW('l5', .05), T_DRY = LW('l5', .5), T_HALF = LW('l6', .55), T_GONE = LW('l6', .78),
+      T_END = LE('l7') + .5;
+const SC = [L('l2'), L('l3'), L('l4'), L('l5'), L('l6'), L('l7')];
+
+function hexRgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function mixc(a, b, u) { const A = hexRgb(a), B = hexRgb(b); u = clamp(u); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], u))).join(',')})`; }
+function arrowHead(x, y, a, s, col) { poly([[x + s * Math.cos(a), y + s * Math.sin(a)], [x + s * .8 * Math.cos(a + 2.4), y + s * .8 * Math.sin(a + 2.4)], [x + s * .8 * Math.cos(a - 2.4), y + s * .8 * Math.sin(a - 2.4)]], col); }
+function shade(x, y, r, lx, k = .3) {
+  X.save(); circ(x, y, r); X.clip(); X.beginPath(); X.arc(x, y, r + 2, 0, 7); X.arc(x + lx * r * .55, y, r, 0, 7, true);
+  X.globalAlpha = k; X.fillStyle = NIGHT; X.fill('evenodd'); X.globalAlpha = 1; X.restore();
+}
+// Earth with its oceans drained: u = 0 normal, u = 1 bare sea floor
+function dryPlanet(t, x, y, r, u) {
+  planet(t, x, y, r, 0, [-1, -.5]);
+  if (u <= 0) return;
+  X.save(); circ(x, y, r); X.clip(); X.globalAlpha = u; disc(x, y, r + 1, FLOOR_C);
+  const rr = mulberry(21); for (let i = 0; i < 16; i++) poly(blob(x + (rr() - .5) * 2 * r, y + (rr() - .5) * 2 * r, (18 + rr() * 40), (10 + rr() * 22), 80 + i), FLOOR_D);
+  const rot = (t * .06) % 2.6;
+  LAND.forEach(([lx, ly, rx, ry, sd]) => { const cx = x + (((lx + rot + 1.3) % 2.6 + 2.6) % 2.6 - 1.3) * r;
+    poly(blob(cx, y + ly * r, rx * r * 1.12, ry * r * 1.12, sd), SAND_S); poly(blob(cx, y + ly * r, rx * r, ry * r, sd), MINT); });
+  X.globalAlpha = 1; X.restore(); shade(x, y, r, -1, .3 * u);
+}
+
+// ---------- scene 0: Earth, then the oceans vanish ----------
+function sOpen(t, z = 1, ey = 985, keep = false) {
+  stars(t, 1, 2);
+  const r = 200 * z, u = keep ? 0 : ease((t - T_POP) / .9);
+  halo(CX, ey, r, .45); dryPlanet(t * SPIN, CX, ey, r, u);
+  if (!keep && t > T_POP - .2 && t < T_POP + 1.4) {   // a swirl as the water drains away
+    const k = 1 - ease((t - T_POP - .6) / .8); X.globalAlpha = k;
+    for (let j = 0; j < 3; j++) { X.beginPath(); for (let a = 0; a < 9; a += .1) { const rr = r * (1 - a / 9) * .9, aa = a * 1.4 + t * 6 + j * 2.09;
+      a ? X.lineTo(CX + rr * Math.cos(aa), ey + rr * Math.sin(aa)) : X.moveTo(CX + rr * Math.cos(aa), ey + rr * Math.sin(aa)); }
+      X.strokeStyle = j ? ICEBLUE : CREAM; X.lineWidth = 6; X.lineCap = 'round'; X.stroke(); }
+    X.globalAlpha = 1; }
+  if (!keep && t > T_POP + .6) { const p = spr(t - T_POP - .6); sparkle(CX + r + 20, ey - r + 10, 26 * p, SUN); sparkle(CX - r - 10, ey + r - 40, 18 * p, CREAM); }
+}
+// ---------- scene 1: 71% of the surface, 97% of the water ----------
+function sCover(t) {
+  stars(t, .6, 2);
+  const cs = 46, g = 6, x0 = (W - (10 * cs + 9 * g)) / 2, y0 = 450;
+  wipe("EARTH'S SURFACE, IN 100 SQUARES", F('s', 24), MIST, x0, y0 - 48, t, SC[0] + .2, null, 3);
+  for (let i = 0; i < 100; i++) { const c = i % 10, r = Math.floor(i / 10), x = x0 + c * (cs + g), y = y0 + r * (cs + g);
+    const land = (r * 10 + c) >= 71, ti = T_GRID + (land ? 1.2 + (i - 71) * .012 : i * .014), p = spr(t - ti);
+    rrect(x, y, cs, cs, 8, R1); if (p > 0) { const s = cs * Math.min(p, 1.06); rrect(x + (cs - s) / 2, y + (cs - s) / 2, s, s, 8, land ? MINT : BLUE); } }
+  const ly = y0 + 10 * (cs + g) + 14;
+  if (t > T_GRID + .6) { rrect(x0, ly + 4, 26, 26, 6, BLUE); rise('OCEAN 71%', F('x', 34), CREAM, x0 + 40, ly - 2, t, T_GRID + .6); }
+  if (t > T_GRID + 1.4) { rrect(x0 + 300, ly + 4, 26, 26, 6, MINT); rise('LAND 29%', F('x', 34), CREAM, x0 + 340, ly - 2, t, T_GRID + 1.4); }
+  const by = 1130, bw = 720, bx = (W - bw) / 2, p = ease((t - T_WATER) / .9);
+  wipe("ALL OF EARTH'S WATER", F('s', 24), MIST, bx, by - 42, t, T_WATER - .3, null, 3);
+  if (t > T_WATER - .2) { rrect(bx, by, bw, 34, 17, R2); rrect(bx, by, Math.max(34, bw * .97 * p), 34, 17, BLUE);
+    if (p > .95) rrect(bx + bw * .97 - 6, by, bw * .03 + 6, 34, 17, ICEBLUE); }
+  rise('97% IS IN THE OCEANS', F('x', 38), CREAM, bx, by + 46, t, T_WATER + .8);
+}
+// ---------- scene 2: the sea floor and its mountain range ----------
+const RIDGE = (() => { const p = [], r = mulberry(4); for (let i = 0; i <= 60; i++) { const u = i / 60; p.push([-1.05 + 2.1 * u, .1 + .32 * Math.sin(u * 5.2 + .6) + .06 * (r() - .5)]); } return p; })();
+function sRidge(t) {
+  stars(t, 1, 2);
+  const ex = CX, ey = 830, r = 235, u = ease((t - T_DRAIN) / 1.1);
+  halo(ex, ey, r, .4); dryPlanet(t * 1.2, ex, ey, r, u);
+  const p = ease((t - T_RIDGE) / (LW('l3', .92) - T_RIDGE));
+  if (p > 0) { X.save(); circ(ex, ey, r); X.clip(); const n = Math.max(2, Math.round(RIDGE.length * p));
+    X.beginPath(); RIDGE.slice(0, n).forEach(([a, b], i) => i ? X.lineTo(ex + a * r, ey + b * r) : X.moveTo(ex + a * r, ey + b * r));
+    X.strokeStyle = SUN_S; X.lineWidth = 16; X.lineJoin = 'round'; X.lineCap = 'round'; X.stroke(); X.strokeStyle = SUN; X.lineWidth = 7; X.stroke();
+    for (let i = 2; i < n; i += 3) { const [a, b] = RIDGE[i], [a2, b2] = RIDGE[i - 1], ang = Math.atan2(b - b2, a - a2) + Math.PI / 2;
+      line(ex + a * r - 14 * Math.cos(ang), ey + b * r - 14 * Math.sin(ang), ex + a * r + 14 * Math.cos(ang), ey + b * r + 14 * Math.sin(ang), SUN, 4); }
+    X.restore(); }
+  const by = 1140, bw = 720, bx = (W - bw) / 2, v = kf([[T_RIDGE, 0], [LW('l3', .92), 40000]], t);
+  if (t > T_RIDGE) { wipe('LONGEST MOUNTAIN RANGE ON EARTH', F('s', 24), MIST, bx, by - 42, t, T_RIDGE, null, 3);
+    rrect(bx, by, Math.max(34, bw * v / 40000), 34, 17, SUN);
+    rise(`${(Math.round(v / 500) * 500).toLocaleString('en-US')} MILES LONG`, F('x', 38), CREAM, bx, by + 46, t, T_RIDGE + .2); }
+}
+// ---------- scene 3: Mauna Kea vs Everest ----------
+function mountain(x, base, h, w, col, colS, sharp, p) {
+  const top = base - h * p, pts = [[x - w, base]];
+  if (sharp) { pts.push([x - w * .45, base - h * p * .45], [x - w * .12, top + h * p * .08], [x, top], [x + w * .2, top + h * p * .14], [x + w * .5, base - h * p * .42]); }
+  else { for (let i = 0; i <= 20; i++) { const u = i / 20 * 2 - 1; pts.push([x + u * w, base - h * p * Math.pow(1 - u * u, 1.6) * (1 + .03 * Math.sin(i * 2.3))]); } }
+  pts.push([x + w, base]); poly(pts, col);
+  X.save(); X.beginPath(); pts.forEach(([a, b], i) => i ? X.lineTo(a, b) : X.moveTo(a, b)); X.closePath(); X.clip();
+  X.fillStyle = colS; X.fillRect(x, top - 10, w + 10, h + 20); X.restore();
+  if (sharp && p > .6) poly([[x - w * .12, top + h * p * .08], [x, top], [x + w * .2, top + h * p * .14], [x + w * .06, top + h * p * .18]], CREAM);
+}
+function sMauna(t) {
+  stars(t, .8, 1, 900);
+  const base = 1150, S = 470 / 33500, mk = ease((t - T_MK) / 1.6), ev = ease((t - T_EV) / .9);
+  poly([[0, base], [W, base], [W, H], [0, H]], FLOOR_D); rrect(0, base - 6, W, 12, 6, FLOOR_C);
+  mountain(330, base, 29032 * S, 150, ROCK, ROCK_S, true, ev);
+  mountain(740, base, 33500 * S, 280, FLOOR_C, FLOOR_D, false, mk);
+  const sea = base - (33500 - 13803) * S;   // where the sea surface used to be on Mauna Kea
+  if (mk > .5) { X.globalAlpha = ease((mk - .5) * 2); line(470, sea, 1040, sea, ICEBLUE, 4, [18, 14]);
+    X.font = F('s', 22); X.fillStyle = ICEBLUE; X.letterSpacing = '3px'; X.fillText('OLD SEA LEVEL', 760, sea + 34); X.letterSpacing = '0px'; X.globalAlpha = 1; }
+  if (mk > .9) rise('33,500 FT', F('x', 44), SUN, 740, base - 33500 * S - 70, t, T_MK + 1.5, null, 0, 'c');
+  if (ev > .9) rise('29,032 FT', F('x', 44), CREAM, 330, base - 29032 * S - 70, t, T_EV + .8, null, 0, 'c');
+  if (mk > .9) wipe('MAUNA KEA, FROM ITS BASE', F('s', 22), MIST, 560, base + 30, t, T_MK + 1.6, null, 3);
+  if (ev > .9) wipe('MOUNT EVEREST', F('s', 22), MIST, 220, base + 30, t, T_EV + .9, null, 3);
+}
+// ---------- scene 4: no oceans, no rain ----------
+function cloud(x, y, s, col) { disc(x - 60 * s, y + 10 * s, 50 * s, col); disc(x, y - 18 * s, 66 * s, col); disc(x + 64 * s, y + 6 * s, 52 * s, col); rrect(x - 110 * s, y + 10 * s, 222 * s, 54 * s, 27 * s, col); }
+function sRain(t) {
+  const dry = ease((t - T_DRY) / 2.6); stars(t, .5 + .5 * dry, 1, 900);
+  halo(880, 560, 60, .5); shadedDisc(880, 560, 60, SUN, SUN_S);
+  const hill = (base, amp, f, ph, col) => { const p = [[-20, H]]; for (let x = -20; x <= W + 20; x += 30) p.push([x, base + amp * Math.sin(x / f + ph)]); p.push([W + 20, H]); poly(p, col); };
+  hill(1060, 30, 160, .8, mixc(MINT_S, SAND_S, dry)); hill(1120, 22, 120, 2.4, mixc(MINT, SAND, dry));
+  [[210, 1080, 1], [400, 1095, .8], [820, 1085, .9]].forEach(([x, y, s], i) => { const k = 1 - .7 * dry;   // trees dry out
+    line(x, y, x, y - 90 * s, ROCK_S, 14 * s); poly(blob(x, y - 120 * s, 56 * s * k, 48 * s * k, 40 + i), mixc(MINT, SAND_S, dry)); });
+  if (dry > .3) { const r = mulberry(12); for (let i = 0; i < 10; i++) { const x = r() * W, y = 1130 + r() * 50; line(x, y, x + 30 + r() * 30, y + 4, SAND_S, 3); } }
+  const cl = 1 - dry, cin = ease((t - T_CLOUD) / 1);
+  if (cl > 0) { X.globalAlpha = cl * cin;
+    const r = mulberry(5); for (let i = 0; i < 60; i++) { const x = 160 + r() * 760, sp = 700 + r() * 300, y = 770 + ((r() * 400 + sp * t) % 320);
+      if (r() > cl) continue; line(x, y, x - 6, y + 30, ICEBLUE, 4); }
+    X.globalAlpha = 1; const a = cl * cin; cloud(300 + 20 * Math.sin(t * .6), 720, 1.05 * (.6 + .4 * a), mixc(NIGHT, CREAM_S, a)); cloud(700 + 20 * Math.sin(t * .5 + 1), 690, 1.15 * (.6 + .4 * a), mixc(NIGHT, CREAM, a)); }
+}
+// ---------- scene 5: half the world's oxygen ----------
+function sOxygen(t) {
+  stars(t, .8, 1);
+  const wx = 110, ww = 860, top = 640, bot = 1000, g = 1 - ease((t - T_GONE) / 1.2), wy = lerp(bot, top, g);
+  rrect(wx, top, ww, bot - top, 30, R1);
+  if (g > 0) { X.save(); X.beginPath(); X.roundRect(wx, top, ww, bot - top, 30); X.clip(); X.fillStyle = DEEP; X.fillRect(wx, wy, ww, bot - wy);
+    const r = mulberry(8); for (let i = 0; i < 70; i++) { const x = wx + 20 + r() * (ww - 40) + 10 * Math.sin(t + i), y = top + 30 + r() * (bot - top - 60);
+      if (y < wy) continue; disc(x, y, 5 + r() * 4, i % 3 ? MINT : MINT_S); }
+    for (let i = 0; i < 18; i++) { const x = wx + 40 + r() * (ww - 80), k = (t * .5 + r()) % 1, y = lerp(bot - 20, wy + 10, k);
+      X.globalAlpha = Math.sin(Math.PI * k) * g; ring(x, y, 9, CREAM, 3); X.globalAlpha = 1; }
+    X.restore(); }
+  const by = 1120, bw = 720, bx = (W - bw) / 2, h = ease((t - T_HALF) / .6);
+  if (t > T_HALF - .2) { wipe("WHERE THE WORLD'S OXYGEN COMES FROM", F('s', 22), MIST, bx, by - 42, t, T_HALF - .2, null, 3);
+    rrect(bx + bw / 2, by, bw / 2 * h, 34, 17, MINT);
+    if (g > 0) { X.globalAlpha = g; rrect(bx, by, bw / 2 * h + 17, 34, 17, BLUE); X.globalAlpha = 1; }
+    else { X.strokeStyle = CORAL; X.lineWidth = 3; X.setLineDash([10, 8]); X.beginPath(); X.roundRect(bx, by, bw / 2, 34, 17); X.stroke(); X.setLineDash([]); }
+    rise(g > 0 ? 'OCEAN PLANTS' : 'GONE', F('x', 30), g > 0 ? CREAM : CORAL, bx, by + 46, t, T_HALF + .3);
+    rise('LAND PLANTS', F('x', 30), CREAM, bx + bw, by + 46, t, T_HALF + .4, null, 0, 'r'); }
+}
+function sOutro(t) { const z = 1 - .15 * ease((t - SC[5]) / 6); sOpen(t, z, 830, true); }
+
+// ---------- counters ----------
+function counters(t) {
+  if (t < SC[1]) return; const t1 = SC[1], yo = (1 - spr(t - t1)) * -40, x = 100, y = SAFE_TOP + 10 + yo, k = ease((t - T_DRAIN) / 1.1);
+  X.fillStyle = BLUE; X.fillRect(x - 22, y, 5, 100);
+  wipe('OCEAN WATER', F('s', 21), MIST, x, y, t, t1, null, 3);
+  rise(`${Math.round(100 * (1 - k))}%`, F('x', 66), k < 1 ? CREAM : CORAL, x, y + 26, t, t1 + .1);
+  const xr = 975, tag = 'LAND SHOWING';
+  wipe(tag, F('s', 21), MIST, xr - textBox(tag, F('s', 21), 3).w, y, t, t1 + .2, null, 3);
+  rise(`${Math.round(29 + 71 * k)}%`, F('x', 66), k < 1 ? CREAM : SUN, xr, y + 26, t, t1 + .3, null, 0, 'r');
+}
+
+window.render = t => {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.fillStyle = NIGHT; X.fillRect(0, 0, W, H); X.textBaseline = 'alphabetic';
+  if (t < SC[0]) sOpen(t);
+  else if (t < SC[1]) sCover(t);
+  else if (t < SC[2]) { sRidge(t); label(t, [CX + 235 * .2, 830 + 235 * .43], [560, 560], 'MID-OCEAN RIDGE', 'Hidden under the sea', LW('l3', .55), SC[2] - .4); }
+  else if (t < SC[3]) sMauna(t);
+  else if (t < SC[4]) { sRain(t); label(t, [300, 700], [110, 560], 'RAIN CLOUDS', 'Mostly made from ocean water', T_CLOUD + .5, T_DRY); }
+  else if (t < SC[5]) { sOxygen(t); label(t, [400, 800], [120, 560], 'TINY OCEAN PLANTS', 'Called phytoplankton', L('l6') + .3, T_GONE - .1); }
+  else sOutro(t);
+  rise('WHAT IF THE', F('x', 88), CREAM, 540, 372, t, .35, SC[0] - .6, 0, 'c');
+  rise('OCEANS', F('x', 104), SUN, 540, 468, t, .6, SC[0] - .55, 0, 'c');
+  rise('DISAPPEARED?', F('x', 104), SUN, 540, 574, t, .75, SC[0] - .5, 0, 'c');
+  if (t < SC[5]) counters(t); subtitles(t, SAFE_L + 10, SUB_Y, 40);
+  if (t >= T_END) rise('WHAT IF?', F('x', 150), SUN, 540, 1120, t, T_END, null, 0, 'c');
+};
+Promise.all([document.fonts.load(F('x', 40)), document.fonts.load(F('s', 40))]).then(() => { window.render(0); window.READY = true; });
+</script></body></html>
