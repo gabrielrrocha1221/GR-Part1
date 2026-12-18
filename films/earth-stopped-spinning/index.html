@@ -1,0 +1,179 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What if Earth stopped spinning?</title>
+<style>
+@font-face{font-family:IDX;src:url(fonts/InterDisplay-ExtraBold.otf);font-weight:800}
+@font-face{font-family:IDS;src:url(fonts/InterDisplay-SemiBold.otf);font-weight:600}
+html,body{margin:0;background:#1D2052;overflow:hidden} canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>const W = 1080, H = 1920;</script>
+<script src="data.js"></script>
+<script src="lib.js"></script>
+<script>
+// What if Earth stopped spinning? Vertical Short. Text stays in the TikTok / Shorts safe zone:
+// x 90-990 for y 330-880, x 90-900 for y 880-1390.
+const SAFE_L = 90, SAFE_TOP = 330, SUB_Y = 1240, CX = 540;
+const T_POP = LW('l1', .86), T_HALT = LW('l3', .22), T_WIND = LW('l3', .45), T_SHIFT = LW('l4', .3), T_YEAR = LW('l5', .1),
+      T_SUNL = LW('l5', .55), T_NITE = LW('l5', .8), T_HOT = LW('l6', .05), T_COLD = LW('l6', .3), T_WEAK = LW('l6', .62), T_END = LE('l7') + .5;
+const SC = [L('l2'), L('l3'), L('l4'), L('l5'), L('l6'), L('l7')];   // scene starts
+const SPIN = 7;   // planet() turns with its time argument; this speeds it up so the spin reads
+
+function arrowHead(x, y, a, s, col) { poly([[x + s * Math.cos(a), y + s * Math.sin(a)], [x + s * .8 * Math.cos(a + 2.4), y + s * .8 * Math.sin(a + 2.4)], [x + s * .8 * Math.cos(a - 2.4), y + s * .8 * Math.sin(a - 2.4)]], col); }
+function spinArrow(x, y, r, a0, len, col, w) {   // a curved arrow around the planet
+  X.beginPath(); X.arc(x, y, r, a0, a0 + len); X.strokeStyle = col; X.lineWidth = w; X.lineCap = 'round'; X.setLineDash([]); X.stroke();
+  const a = a0 + len; arrowHead(x + r * Math.cos(a), y + r * Math.sin(a), a + Math.PI / 2, w * 2.4, col);
+}
+function axis(x, y, r, deg, col) { const a = deg * Math.PI / 180, dx = Math.sin(a) * r, dy = Math.cos(a) * r; line(x - dx, y + dy, x + dx, y - dy, col, 5); disc(x + dx, y - dy, 8, SUN); }
+function shade(x, y, r, lx, k = .3) {   // darken the side facing away from the light
+  X.save(); circ(x, y, r); X.clip(); X.beginPath(); X.arc(x, y, r + 2, 0, 7); X.arc(x + lx * r * .55, y, r, 0, 7, true);
+  X.globalAlpha = k; X.fillStyle = NIGHT; X.fill('evenodd'); X.globalAlpha = 1; X.restore();
+}
+
+// ---------- scene 0: Earth spinning, then it stops ----------
+function sOpen(t, z = 1, spinning = false, ey = 985) {
+  stars(t, 1, 2);
+  const ex = CX, r = 192 * z;
+  const st = spinning || t < T_POP ? t * SPIN : T_POP * SPIN + .9 * Math.sin(Math.min(t - T_POP, 1) * 9) * Math.exp(-5 * (t - T_POP));
+  halo(ex, ey, r, .45); planet(st, ex, ey, r, 0, [-1, -.6]);
+  axis(ex, ey, r + 70 * z, 23.4, CREAM);
+  const going = spinning || t < T_POP, ph = going ? t * 2.2 : T_POP * 2.2;
+  X.globalAlpha = going ? 1 : 1 - ease((t - T_POP - .5) / .5);
+  if (X.globalAlpha > 0) { spinArrow(ex, ey, r + 42 * z, ph % 6.283, 1.6, SUN, 7); spinArrow(ex, ey, r + 42 * z, ph % 6.283 + Math.PI, 1.6, SUN, 7); }
+  X.globalAlpha = 1;
+  if (!spinning && t > T_POP) { const p = spr(t - T_POP), bx = ex + r + 30, by = ey - r - 10;   // a pause sign pops up
+    disc(bx, by, 52 * p, CORAL); rrect(bx - 20 * p, by - 24 * p, 14 * p, 48 * p, 3, CREAM); rrect(bx + 6 * p, by - 24 * p, 14 * p, 48 * p, 3, CREAM);
+    if (t < T_POP + 1.2) sparkle(bx + 56, by - 50, 22 * (1 - ease((t - T_POP) / 1.2)), CREAM); }
+}
+// ---------- scene 1: how fast the ground moves ----------
+function sSpeed(t) {
+  const t0 = SC[0]; stars(t, 1, 2);
+  const ex = CX, ey = 800, r = 210;
+  halo(ex, ey, r, .4); planet(t * SPIN, ex, ey, r, 0, [-1, -.4]);
+  line(ex - r, ey, ex + r, ey, CREAM, 3, [12, 10]);
+  for (let k = 0; k < 3; k++) { const ph = (t * 1.1 + k * 2.09) % 6.283; if (Math.cos(ph) < 0) continue;   // three towns ride the equator
+    const x = ex + r * Math.sin(ph), s = .55 + .45 * Math.cos(ph); disc(x, ey, 13 * s, SUN); disc(x, ey, 6 * s, CREAM); }
+  const by = 1090, bw = 700, v = kf([[t0 + 1.2, 0], [LW('l2', .62), 1000]], t);
+  wipe('SPEED OF THE GROUND AT THE EQUATOR', F('s', 22), MIST, 110, by - 40, t, t0 + 1.0, null, 3);
+  rrect(110, by, Math.max(30, bw * v / 1000) * ease((t - t0 - 1.1) / .3), 30, 15, SUN);
+  rise(`${Math.round(v).toLocaleString('en-US')} MPH`, F('x', 48), CREAM, 110, by + 46, t, t0 + 1.3);
+}
+// ---------- scene 2: the ground stops, the air doesn't ----------
+function tree(x, y, s, bend) { const tx = x + bend * 70 * s, ty = y - 120 * s;
+  X.beginPath(); X.moveTo(x, y); X.quadraticCurveTo(x, y - 60 * s, tx, ty); X.strokeStyle = ROCK_S; X.lineWidth = 16 * s; X.lineCap = 'round'; X.stroke();
+  poly(blob(tx, ty - 30 * s, 62 * s, 54 * s, 30 + Math.round(x)), MINT_S); poly(blob(tx - 6 * s, ty - 38 * s, 52 * s, 44 * s, 30 + Math.round(x)), MINT); }
+function sWinds(t) {
+  const t0 = SC[1], w = ease((t - T_WIND) / .8), shake = t > T_HALT && t < T_HALT + .5 ? 10 * Math.sin((t - T_HALT) * 60) * (1 - (t - T_HALT) / .5) : 0;
+  stars(t, .8, 2 + 900 * w, 1000);
+  X.save(); X.translate(shake, 0);
+  const hill = (base, amp, f, ph, col) => { const p = [[-20, H]]; for (let x = -20; x <= W + 20; x += 30) p.push([x, base + amp * Math.sin(x / f + ph)]); p.push([W + 20, H]); poly(p, col); };
+  hill(1060, 34, 170, .8, R1); hill(1130, 24, 120, 2.4, R2);
+  // a house and trees, bending as the wind arrives
+  rrect(600, 1030, 170, 120, 6, ROCK); poly([[586, 1032], [685, 962 + 20 * w * Math.sin(t * 30)], [784, 1032]], CORAL_S);
+  rrect(640, 1062, 34, 40, 3, SUN); rrect(700, 1062, 34, 40, 3, SUN);
+  [[200, 1150, 1.1], [360, 1155, .85], [880, 1150, 1]].forEach(([x, y, s], i) => tree(x, y, s, w * (.8 + .15 * Math.sin(t * 14 + i))));
+  hill(1190, 14, 90, 1.2, NIGHT);
+  X.restore();
+  // wind streaks rush east (to the right)
+  if (w > 0) { const r = mulberry(3); X.globalAlpha = .75 * w;
+    for (let i = 0; i < 46; i++) { const y = 560 + r() * 620, l = 120 + r() * 220, sp = 1500 + r() * 900, x = ((r() * (W + 600) + sp * (t - T_WIND)) % (W + 600)) - 300;
+      line(x, y, x + l, y, i % 3 ? CREAM : MIST, 3 + r() * 3); }
+    X.globalAlpha = 1; }
+  // compare with the speed of sound
+  const by = 640, bw = 700;
+  wipe('SPEED OF SOUND', F('s', 22), MIST, 110, by - 40, t, T_WIND + .4, null, 3);
+  rrect(110, by, bw * .767 * ease((t - T_WIND - .5) / .6), 30, 15, CREAM);
+  wipe('THESE WINDS', F('s', 22), MIST, 110, by + 52, t, T_WIND + 1.0, null, 3);
+  rrect(110, by + 92, bw * ease((t - T_WIND - 1.1) / .6), 30, 15, CORAL);
+}
+// ---------- scene 3: the oceans slide to the poles ----------
+function newEarth(x, y, r, u, t) {   // u = 0..1: the oceans pile up at the poles and a land belt rises at the middle
+  X.save(); circ(x, y, r); X.clip(); disc(x, y, r + 1, BLUE);
+  const h = r * .64 * u, edge = (xx, s) => h * (1 + .14 * Math.sin(xx / 29 + s) + .08 * Math.sin(xx / 11 + 2 * s));
+  const top = [], bot = []; for (let xx = x - r - 10; xx <= x + r + 10; xx += 8) { top.push([xx, y - edge(xx, 1)]); bot.unshift([xx, y + edge(xx, 4)]); }
+  poly(top.concat(bot), MINT);
+  const r2 = mulberry(5); for (let i = 0; i < 9; i++) { const bx = x - r + r2() * 2 * r, by = y + (r2() - .5) * h * 1.1; poly(blob(bx, by, (30 + r2() * 40) * u, (14 + r2() * 16) * u, 60 + i), SAND); }
+  X.restore();
+}
+function sOceans(t) {
+  const t0 = SC[2], u = eio((t - T_SHIFT) / 3.4); stars(t, .9, 2);
+  const ex = CX, ey = 840, r = 225;
+  // the water's shape: wide at the middle with the spin, tall at the poles without it
+  X.fillStyle = BLUE_S; X.beginPath(); X.ellipse(ex, ey, r * (1 + .13 * (1 - u)), r * (1 + .11 * u), 0, 0, 7); X.fill();
+  if (u < 1) planet(T_HALT * SPIN, ex, ey, r * .96, 0, [-1, -.4]);
+  if (u > 0) { X.globalAlpha = Math.min(1, u * 3); newEarth(ex, ey, r * .96, u, t); X.globalAlpha = 1; }
+  shade(ex, ey, r * .96, -1, .28);
+  if (u > .05 && u < .98) for (const s of [-1, 1]) for (const dx of [-110, 0, 110]) {   // arrows: water moving toward the poles
+    const y0 = ey + s * 30, y1 = ey + s * (150 - Math.abs(dx) * .25), k = (t * 1.2 + dx / 220) % 1;
+    X.globalAlpha = Math.sin(Math.PI * k); line(ex + dx, y0, ex + dx, lerp(y0, y1, k), CREAM, 5); arrowHead(ex + dx, lerp(y0, y1, k), s * Math.PI / 2, 12, CREAM); X.globalAlpha = 1; }
+}
+// ---------- scene 4: one day lasts a year ----------
+function sDay(t) {
+  const t0 = SC[3]; stars(t, 1, 1);
+  const sx = 150, ex = 640, ey = 820, r = 200;
+  halo(sx, ey, 70, .6); shadedDisc(sx, ey, 70, SUN, SUN_S);
+  for (let i = 0; i < 5; i++) { const y = ey - 120 + i * 60, k = (t * .7 + i * .21) % 1; X.globalAlpha = .5 * Math.sin(Math.PI * k); line(sx + 90 + k * 200, y, sx + 150 + k * 200, y, SUN, 4); } X.globalAlpha = 1;
+  halo(ex, ey, r, .35); planet(T_HALT * SPIN, ex, ey, r, 0, [-1, 0]);
+  line(ex, ey - r - 40, ex, ey + r + 40, R2, 4, [14, 12]);
+  // a year as twelve months: six lit, six dark
+  const by = 1110, bw = 56, gap = 10, x0 = 110, ML = 'JFMAMJJASOND';
+  wipe('SUNLIGHT', F('s', 22), MIST, x0, by - 40, t, T_SUNL - .1, null, 3);
+  wipe('NIGHT', F('s', 22), MIST, x0 + 6 * (bw + gap), by - 40, t, T_NITE - .1, null, 3);
+  for (let i = 0; i < 12; i++) { const ti = (i < 6 ? T_SUNL : T_NITE) + (i % 6) * .08, p = spr(t - ti); if (p <= 0) continue;
+    const x = x0 + i * (bw + gap), hh = 64 * p; rrect(x, by + 64 - hh, bw, hh, 8, i < 6 ? SUN : R2);
+    if (p > .6) { X.font = F('x', 26); X.fillStyle = i < 6 ? NIGHT : MIST; X.textAlign = 'center'; X.fillText(ML[i], x + bw / 2, by + 43); X.textAlign = 'left'; } }
+}
+// ---------- scene 5: bake, freeze, and a weaker shield ----------
+function sShield(t) {
+  const t0 = SC[4]; stars(t, 1, 1);
+  const sx = 90, ex = 600, ey = 820, r = 185, s = 1 - .8 * ease((t - T_WEAK) / 1.6);
+  halo(sx, ey, 60, .6); shadedDisc(sx, ey, 60, SUN, SUN_S);
+  for (let k = 1; k <= 3; k++) { const a = r * (.55 + .42 * k) * (.6 + .4 * s);   // magnetic field loops on both sides
+    X.globalAlpha = s; X.strokeStyle = MINT; X.lineWidth = 4; X.setLineDash([16, 12]); X.lineDashOffset = -t * 30;
+    for (const d of [-1, 1]) { X.beginPath(); X.ellipse(ex + d * a, ey, a, a * 1.05, 0, 0, 7); X.stroke(); } }
+  X.setLineDash([]); X.lineDashOffset = 0; X.globalAlpha = 1;
+  // particles from the Sun swerve around the shield, or reach Earth once it weakens
+  const R = r * (1 + 1.4 * s), r2 = mulberry(9);
+  for (let i = 0; i < 34; i++) { const y0 = ey + (r2() - .5) * 900, sp = 380 + r2() * 220, x = 160 + ((r2() * 900 + sp * t) % 960);
+    const dy = y0 - ey, push = Math.abs(dy) < R ? (R - Math.abs(dy)) * Math.exp(-(((x - ex + R * .3) / R) ** 2) * 1.2) : 0, y = y0 + Math.sign(dy || 1) * push;
+    if (Math.hypot(x - ex, y - ey) < r) continue; disc(x, y, 5, i % 2 ? SUN : CREAM); }
+  halo(ex, ey, r, .3); planet(T_HALT * SPIN, ex, ey, r, 0, [-1, 0]);
+  X.save(); circ(ex, ey, r); X.clip();
+  X.globalAlpha = .62 * ease((t - T_HOT) / .8); X.fillStyle = LAVA; X.fillRect(ex - r, ey - r, r, 2 * r);
+  X.globalAlpha = .55 * ease((t - T_COLD) / .8); X.fillStyle = ICEBLUE; X.fillRect(ex, ey - r, r, 2 * r); X.globalAlpha = 1; X.restore();
+}
+function sOutro(t) { const z = 1 - .15 * ease((t - SC[5]) / 6); sOpen(t, z, true, 830); }
+
+// ---------- counters ----------
+function counters(t) {
+  if (t < SC[0]) return; const t1 = SC[0], yo = (1 - spr(t - t1)) * -40, x = 100, y = SAFE_TOP + 10 + yo;
+  const v = kf([[T_HALT, 1000], [T_HALT + .5, 0]], t);
+  X.fillStyle = SUN; X.fillRect(x - 22, y, 5, 100);
+  wipe('EQUATOR SPEED', F('s', 21), MIST, x, y, t, t1, null, 3);
+  rise(`${Math.round(v).toLocaleString('en-US')} MPH`, F('x', 66), v > 0 ? CREAM : CORAL, x, y + 26, t, t1 + .1);
+  const xr = 975, hrs = kf([[T_YEAR, 24], [T_YEAR + 2.2, 8766]], t, true), tag = 'ONE DAY LASTS';
+  const val = hrs < 47.5 ? `${Math.round(hrs)} HOURS` : `${Math.round(hrs / 24)} DAYS`;
+  wipe(tag, F('s', 21), MIST, xr - textBox(tag, F('s', 21), 3).w, y, t, t1 + .2, null, 3);
+  rise(val, F('x', 66), hrs < 30 ? CREAM : SUN, xr, y + 26, t, t1 + .3, null, 0, 'r');
+}
+
+window.render = t => {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.fillStyle = NIGHT; X.fillRect(0, 0, W, H); X.textBaseline = 'alphabetic';
+  if (t < SC[0]) sOpen(t);
+  else if (t < SC[1]) { sSpeed(t); label(t, [CX + 150, 800], [130, 590], 'EQUATOR', 'The fastest part', SC[0] + .6, SC[1] - .4); }
+  else if (t < SC[2]) { sWinds(t); label(t, [685, 975], [580, 860], 'GROUND', 'Stops with the planet', T_HALT + .1, T_WIND + .3); }
+  else if (t < SC[3]) { sOceans(t); label(t, [CX - 120, 840], [120, 560], 'NEW SUPERCONTINENT', 'Rises around the middle', T_SHIFT + 2.6, SC[3] - .4);
+    label(t, [CX + 60, 840 - 200], [620, 560], 'OCEANS', 'Pile up at the poles', T_SHIFT + 1.0, T_SHIFT + 2.4); }
+  else if (t < SC[4]) { sDay(t); label(t, [500, 760], [130, 580], 'DAY SIDE', 'Faces the Sun for months', L('l5') + .4, T_SUNL - .2); }
+  else if (t < SC[5]) { sShield(t);
+    if (t < T_WEAK - .1) label(t, [470, 820], [110, 1080], 'ONE SIDE', 'Bakes', T_HOT + .2, T_COLD + .3);
+    if (t < T_WEAK - .1) label(t, [730, 900], [560, 1080], 'OTHER SIDE', 'Freezes', T_COLD + .4, T_WEAK - .2);
+    label(t, [600 + 185 * 1.9, 820], [560, 560], 'MAGNETIC SHIELD', 'Could weaken', T_WEAK, SC[5] - .3); }
+  else sOutro(t);
+  rise('WHAT IF EARTH', F('x', 88), CREAM, 540, 372, t, .35, SC[0] - .6, 0, 'c');
+  rise('STOPPED', F('x', 104), SUN, 540, 468, t, .6, SC[0] - .55, 0, 'c');
+  rise('SPINNING?', F('x', 104), SUN, 540, 574, t, .75, SC[0] - .5, 0, 'c');
+  if (t < T_END) counters(t); subtitles(t, SAFE_L + 10, SUB_Y, 40);
+  if (t >= T_END) rise('WHAT IF?', F('x', 150), SUN, 540, 1120, t, T_END, null, 0, 'c');
+};
+Promise.all([document.fonts.load(F('x', 40)), document.fonts.load(F('s', 40))]).then(() => { window.render(0); window.READY = true; });
+</script></body></html>
