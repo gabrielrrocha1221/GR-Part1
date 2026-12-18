@@ -1,0 +1,140 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What if you fell into a black hole?</title>
+<style>
+@font-face{font-family:IDX;src:url(fonts/InterDisplay-ExtraBold.otf);font-weight:800}
+@font-face{font-family:IDS;src:url(fonts/InterDisplay-SemiBold.otf);font-weight:600}
+html,body{margin:0;background:#141634;overflow:hidden} canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>const W = 1080, H = 1920;</script>
+<script src="data.js"></script>
+<script src="lib.js"></script>
+<script>
+// What if you fell into a black hole? Vertical Short. Text stays in the TikTok / Shorts safe zone:
+// x 90-990 for y 330-880, x 90-900 for y 880-1390.
+const SAFE_L = 90, SAFE_TOP = 330, SUB_Y = 1240, CX = 540, VOID = '#07081A';
+const T_POP = LW('l1', .7), T_HOR = LW('l2', .62), T_FEET = LW('l3', .55), T_NOODLE = L('l4') + .2, T_SPAG = LW('l4', .55),
+      T_DRIFT = LW('l5', .45), T_RED = LW('l6', .45), T_END = LE('l7') + .5;
+const SC = [L('l2'), L('l3'), L('l5'), L('l6'), L('l7')];   // scene starts (l3 and l4 share a scene)
+
+function hole(x, y, r, t, k = 1) {   // black hole with a glowing disc around it, seen nearly edge-on
+  const disk = (front) => { X.save(); X.beginPath(); front ? X.rect(x - r * 4, y, r * 8, r * 3) : X.rect(x - r * 4, y - r * 3, r * 8, r * 3); X.clip();
+    [[2.7, .62, SUN_S], [2.25, .5, SUN], [1.7, .38, LAVA], [1.3, .28, CREAM]].forEach(([a, b, c]) => { X.globalAlpha = k; X.fillStyle = c; X.beginPath(); X.ellipse(x, y, r * a, r * b, 0, 0, 7); X.fill(); });
+    X.globalAlpha = 1; X.restore(); };
+  X.globalAlpha = .5 * k; X.strokeStyle = SUN; X.lineWidth = r * .12; X.beginPath(); X.arc(x, y, r * 1.22, Math.PI * 1.05, Math.PI * 1.95); X.stroke(); X.globalAlpha = 1;   // light bent over the top
+  disk(false); disc(x, y, r * 1.04, CREAM); disc(x, y, r, VOID); disk(true);
+  for (let i = 0; i < 10; i++) { const a = t * 2.2 + i * .63, px = x + Math.cos(a) * r * 2.1, py = y + Math.sin(a) * r * .45; if (Math.sin(a) > 0) disc(px, py, r * .05, CREAM); }
+}
+function astro(x, y, s, rot = 0, sx = 1, sy = 1, col = CREAM, alpha = 1) {   // a little astronaut, head up when rot = 0
+  if (alpha <= 0) return; X.save(); X.globalAlpha = alpha; X.translate(x, y); X.rotate(rot); X.scale(s * sx, s * sy);
+  const C = col === CREAM ? [CREAM, CREAM_S] : [col, col];
+  rrect(-26, -10, 52, 62, 16, C[1]);   // backpack
+  line(-22, 10, -40, 34, C[0], 13); line(22, 10, 40, 30, C[0], 13);   // arms
+  line(-12, 50, -16, 82, C[0], 15); line(12, 50, 18, 80, C[0], 15);   // legs
+  rrect(-22, -6, 44, 62, 18, C[0]);   // body
+  disc(0, -30, 30, C[0]); X.fillStyle = col === CREAM ? BLUE : NIGHT; X.beginPath(); X.ellipse(4, -30, 20, 15, 0, 0, 7); X.fill();
+  if (col === CREAM) disc(10, -35, 5, CREAM);
+  X.restore(); X.globalAlpha = 1;
+}
+function arrow(x0, y0, x1, y1, col, w) { line(x0, y0, x1, y1, col, w); const a = Math.atan2(y1 - y0, x1 - x0);
+  poly([[x1 + w * 1.6 * Math.cos(a), y1 + w * 1.6 * Math.sin(a)], [x1 + w * 1.6 * Math.cos(a + 2.4), y1 + w * 1.6 * Math.sin(a + 2.4)], [x1 + w * 1.6 * Math.cos(a - 2.4), y1 + w * 1.6 * Math.sin(a - 2.4)]], col); }
+function bg(t) { X.fillStyle = VOID; X.fillRect(0, 0, W, H); stars(t, .9, 2); }
+
+// ---------- scene 0: an astronaut drifts toward a black hole ----------
+function sOpen(t) {
+  bg(t); const hx = CX, hy = 1000; hole(hx, hy, 120, t);
+  const u = ease(t / 3.2), ax = lerp(150, 330, u), ay = lerp(760, 860, u);
+  astro(ax, ay, .9, .3 + t * .4);
+  if (t > T_POP) { const p = spr(t - T_POP); dashedRing(hx, hy, 150 * p, SUN, 3, 30, t * .4); }
+}
+// ---------- scene 1: the event horizon ----------
+function sHorizon(t) {
+  bg(t); const hx = CX, hy = 860, r = 150, t0 = SC[0]; hole(hx, hy, r, t);
+  // light: rays from outside escape, rays from inside the edge bend back
+  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + .2, inside = i % 2 === 0, k = ((t - t0) * .5 + i * .13) % 1;
+    const r0 = inside ? r * 1.0 : r * 1.35, d = inside ? r * .35 * Math.sin(Math.PI * k) : r * 1.6 * k;
+    const px = hx + Math.cos(a) * (r0 + d), py = hy + Math.sin(a) * (r0 + d) * .9;
+    if (t < t0 + 1.5) continue; X.globalAlpha = inside ? .9 : 1 - k; disc(px, py, 7, inside ? CORAL : CREAM); X.globalAlpha = 1; }
+  if (t > T_HOR - .3) { const p = spr(t - T_HOR + .3); dashedRing(hx, hy, (r + 26) * p, SUN, 5, 40, t * .5); }
+  // mass in a small space: the Sun squeezed down
+  const sq = ease((t - t0 - 2.2) / 2.5), sx = 230, sy = 1110;
+  if (t > t0 + 1.8) { const p = spr(t - t0 - 1.8); shadedDisc(sx, sy, lerp(70, 6, sq) * p, SUN, SUN_S);
+    wipe('THE SUN, SQUEEZED TO 4 MILES WIDE', F('s', 22), MIST, 330, 1080, t, t0 + 2.0, null, 3);
+    rise('WOULD BE A BLACK HOLE', F('x', 34), CREAM, 330, 1112, t, t0 + 4.8); }
+}
+// ---------- scene 2: stretched like a noodle ----------
+function sStretch(t) {
+  bg(t); const hx = 900, hy = 800, t0 = SC[1]; hole(hx, hy, 55, t);
+  const st = ease((t - T_NOODLE) / 2.2), ax = lerp(420, 470, st), ay = 800;
+  // the noodle: long and thin, pointing at the hole
+  const sx = 1 + 2.3 * st, sy = 1 - .6 * st;
+  astro(ax, ay, 1.15, -Math.PI / 2, sy, sx, CREAM);
+  if (t > T_FEET && t < T_NOODLE + .6) { const a = 1 - ease((t - T_NOODLE) / .6);
+    X.globalAlpha = a; arrow(ax + 110, ay + 120, ax + 300, ay + 120, CORAL, 14); arrow(ax - 110, ay + 120, ax - 40, ay + 120, CREAM_S, 9);
+    wipe('FEET', F('s', 24), CORAL, ax + 110, ay + 150, t, T_FEET + .1, null, 3); wipe('HEAD', F('s', 24), MIST, ax - 110, ay + 150, t, T_FEET + .2, null, 3); X.globalAlpha = 1; }
+  for (let i = 0; i < 8; i++) { const k = ((t - t0) * .8 + i / 8) % 1; X.globalAlpha = .4 * Math.sin(Math.PI * k);
+    line(lerp(150, 840, k), 640 + i * 42, lerp(150, 840, k) + 50, 640 + i * 42, MIST, 3); } X.globalAlpha = 1;   // the pull
+}
+// ---------- scene 3: a supermassive one, you drift across calmly ----------
+function sBig(t) {
+  bg(t); const t0 = SC[2], R = 1150, hy = 820 + R + 140 - 80 * ease((t - t0) / 7);
+  X.globalAlpha = .55; X.fillStyle = SUN_S; X.beginPath(); X.ellipse(CX, hy, R * 1.6, R * .33 + 70, 0, Math.PI, 2 * Math.PI); X.fill(); X.globalAlpha = 1;
+  disc(CX, hy, R + 10, CREAM); disc(CX, hy, R, VOID);
+  dashedRing(CX, hy, R + 40, SUN, 5, 260, t * .2);
+  const u = ease((t - t0 - .6) / 5.6), ay = lerp(640, 1060, u);
+  astro(CX + 30 * Math.sin(t * .8), ay, 1, .2 * Math.sin(t * 1.1));
+  if (t > T_DRIFT + 1.2) { const p = spr(t - T_DRIFT - 1.2); disc(CX + 120, ay - 60, 30 * p, MINT); line(CX + 106, ay - 60, CX + 116, ay - 48, NIGHT, 6); line(CX + 116, ay - 48, CX + 136, ay - 72, NIGHT, 6); }
+}
+// ---------- scene 4: what your friend sees ----------
+function ship(x, y, s) { X.save(); X.translate(x, y); X.scale(s, s); poly([[-70, 20], [60, 20], [90, 0], [60, -20], [-70, -20], [-90, -40], [-90, 40]], CREAM_S);
+  rrect(-60, -24, 110, 48, 22, CREAM); disc(30, 0, 13, BLUE); disc(-10, 0, 9, BLUE); X.restore(); }
+function sFriend(t) {
+  bg(t); const t0 = SC[3], hx = 800, hy = 880; hole(hx, hy, 92, t);
+  ship(230, 600, 1); astro(270, 560, .45, 0);
+  const slow = 1 - Math.exp(-(t - t0) * .45), ax = lerp(470, 640, slow), ay = lerp(820, 860, slow);
+  const red = ease((t - T_RED) / 2.2), fade = 1 - .85 * ease((t - T_RED - 1.4) / 2.4);
+  X.setLineDash([10, 14]); line(300, 640, ax - 40, ay - 30, MIST, 3); X.setLineDash([]);
+  astro(ax, ay, .8, .5, 1, 1, red > .5 ? CORAL : CREAM, fade);
+  // the falling one's clock, ticking slower and slower as seen from the ship
+  const cx = ax, cy = ay - 150, hand = 6 * slow + (t - t0) * .05; disc(cx, cy, 46, R2); ring(cx, cy, 46, CREAM, 4);
+  line(cx, cy, cx + 32 * Math.sin(hand), cy - 32 * Math.cos(hand), SUN, 5); disc(cx, cy, 6, CREAM);
+}
+// ---------- scene 5: inside, every path leads to the center ----------
+function sInside(t) {
+  X.fillStyle = VOID; X.fillRect(0, 0, W, H); const t0 = SC[4], k = ease((t - t0) / 1.2), cx = CX, cy = 860;
+  for (let i = 0; i < 9; i++) { const r = ((i * 70 - (t - t0) * 90) % 630 + 630) % 630; X.globalAlpha = .7 * (r / 630) * k; ring(cx, cy, r + 20, i % 2 ? R2 : SUN_S, 4); } X.globalAlpha = 1;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, kk = ((t - t0) * .6 + i * .08) % 1, d0 = lerp(560, 120, kk);
+    X.globalAlpha = k * Math.sin(Math.PI * kk); arrow(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0, cx + Math.cos(a) * (d0 - 60), cy + Math.sin(a) * (d0 - 60), CREAM, 6); } X.globalAlpha = 1;
+  disc(cx, cy, 10 + 4 * Math.sin(t * 6), CREAM);
+}
+function sOutro(t) { X.fillStyle = VOID; X.fillRect(0, 0, W, H); stars(t, 1, 2); hole(CX, 820, 120, t); }
+
+// ---------- counters ----------
+function counters(t) {
+  if (t < SC[1]) return; const t1 = SC[1], yo = (1 - spr(t - t1)) * -40, x = 100, y = SAFE_TOP + 10 + yo;
+  const mass = t < SC[2] + .4 ? '5 SUNS' : '4 MILLION SUNS', feel = t < T_FEET ? 'FINE' : t < SC[2] + .4 ? 'STRETCHED' : 'FINE, FOR NOW';
+  X.fillStyle = SUN; X.fillRect(x - 22, y, 5, 100);
+  wipe('BLACK HOLE MASS', F('s', 21), MIST, x, y, t, t1, null, 3);
+  rise(mass, F('x', 54), CREAM, x, y + 26, t, t < SC[2] + .4 ? t1 + .1 : SC[2] + .4);
+  wipe('YOU FEEL', F('s', 21), MIST, x, y + 100, t, t1 + .2, null, 3);
+  rise(feel, F('x', 54), feel === 'STRETCHED' ? CORAL : MINT, x, y + 126, t, feel === 'FINE' ? t1 + .3 : feel === 'STRETCHED' ? T_FEET : SC[2] + .5);
+}
+
+window.render = t => {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.textBaseline = 'alphabetic';
+  if (t < SC[0]) sOpen(t);
+  else if (t < SC[1]) { sHorizon(t); label(t, [CX + 176 * .7, 860 - 176 * .7], [600, 580], 'EVENT HORIZON', 'The point of no return', T_HOR + .3, SC[1] - .4); }
+  else if (t < SC[2]) { sStretch(t); label(t, [900, 800], [640, 600], 'SMALL BLACK HOLE', 'A few Suns of mass', L('l3') + 1.4, T_FEET - .2);
+    label(t, [520, 800], [130, 1060], 'SPAGHETTIFICATION', 'Its real name', T_SPAG, SC[2] - .3); }
+  else if (t < SC[3]) { sBig(t); label(t, [CX + 300, 1000], [580, 640], 'EVENT HORIZON', 'Crossed without a bump', T_DRIFT + .4, SC[3] - .4); }
+  else if (t < SC[4]) { sFriend(t); label(t, [230, 600], [130, 1060], 'YOUR FRIEND', 'Sees you freeze and fade', LW('l6', .2), SC[4] - .3); }
+  else if (t < T_END) { sInside(t); label(t, [CX, 860], [130, 1100], 'THE CENTER', 'Every path leads here', L('l7') + 1.4, T_END - .2); }
+  else sOutro(t);
+  rise('WHAT IF YOU FELL', F('x', 88), CREAM, 540, 372, t, .3, SC[0] - .6, 0, 'c');
+  rise('INTO A', F('x', 88), CREAM, 540, 470, t, .5, SC[0] - .55, 0, 'c');
+  rise('BLACK HOLE?', F('x', 104), SUN, 540, 566, t, .65, SC[0] - .5, 0, 'c');
+  if (t < T_END) counters(t); subtitles(t, SAFE_L + 10, SUB_Y, 40);
+  if (t >= T_END) rise('WHAT IF?', F('x', 150), SUN, 540, 1120, t, T_END, null, 0, 'c');
+};
+Promise.all([document.fonts.load(F('x', 40)), document.fonts.load(F('s', 40))]).then(() => { window.render(0); window.READY = true; });
+</script></body></html>
