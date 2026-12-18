@@ -1,0 +1,138 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What if Earth were twice as big?</title>
+<style>
+@font-face{font-family:IDX;src:url(fonts/InterDisplay-ExtraBold.otf);font-weight:800}
+@font-face{font-family:IDS;src:url(fonts/InterDisplay-SemiBold.otf);font-weight:600}
+html,body{margin:0;background:#1D2052;overflow:hidden} canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>const W = 1080, H = 1920;</script>
+<script src="data.js"></script>
+<script src="lib.js"></script>
+<script>
+// What if Earth were twice as big? Vertical Short. Text stays in the TikTok / Shorts safe zone:
+// x 90-990 for y 330-880, x 90-900 for y 880-1390.
+const SAFE_L = 90, SAFE_TOP = 330, SUB_Y = 1240, CX = 540, SPIN = 7;
+const T_POP = LW('l1', .55), T_WIDE = LW('l2', .1), T_MASS = LW('l2', .45), T_GRAV = LW('l2', .82), T_150 = LW('l3', .25), T_DOUBLE = LW('l3', .48), T_TIRED = LW('l3', .72),
+      T_MT = LW('l4', .05), T_LIFE = LW('l4', .45), T_LAUNCH = LW('l5', .1), T_ESC = LW('l5', .45), T_TWICE = LW('l5', .8), T_AREA = LW('l6', .2), T_END = LE('l7') + .6;
+const SC = [L('l2'), L('l3'), L('l4'), L('l5'), L('l6'), L('l7')];
+
+function arrowHead(x, y, a, s, col) { poly([[x + s * Math.cos(a), y + s * Math.sin(a)], [x + s * .8 * Math.cos(a + 2.4), y + s * .8 * Math.sin(a + 2.4)], [x + s * .8 * Math.cos(a - 2.4), y + s * .8 * Math.sin(a - 2.4)]], col); }
+function dashed(x, y, r, col) { X.beginPath(); X.arc(x, y, r, 0, 7); X.strokeStyle = col; X.lineWidth = 4; X.setLineDash([14, 12]); X.stroke(); X.setLineDash([]); }
+function person(x, y, s, squash = 0) {   // standing person; squash bends the knees
+  const k = 1 - .22 * squash;
+  line(x - 12 * s, y, x - 10 * s - 8 * squash * s, y - 40 * s * k, CORAL_S, 11 * s); line(x + 12 * s, y, x + 10 * s + 8 * squash * s, y - 40 * s * k, CORAL_S, 11 * s);
+  const by = y - 40 * s * k; rrect(x - 20 * s, by - 56 * s, 40 * s, 58 * s, 16 * s, CORAL);
+  line(x - 20 * s, by - 46 * s, x - 34 * s, by - 10 * s + 8 * squash * s, CORAL, 10 * s); line(x + 20 * s, by - 46 * s, x + 34 * s, by - 10 * s + 8 * squash * s, CORAL, 10 * s);
+  disc(x, by - 76 * s + 6 * squash * s, 20 * s, CREAM);
+}
+function pine(x, y, h, w, col, colS) { line(x, y, x, y - h * .25, ROCK_S, Math.max(8, w * .12)); poly([[x - w / 2, y - h * .2], [x, y - h], [x + w / 2, y - h * .2]], col); poly([[x, y - h], [x + w / 2, y - h * .2], [x, y - h * .2]], colS); }
+function peak(x, y, h, w, col, colS) { poly([[x - w / 2, y], [x, y - h], [x + w / 2, y]], col); poly([[x, y - h], [x + w / 2, y], [x + w * .1, y]], colS);
+  poly([[x - w * .12, y - h * .76], [x, y - h], [x + w * .12, y - h * .76], [x + w * .03, y - h * .8]], CREAM); }
+
+// ---------- scene 0: Earth doubles in size ----------
+function sOpen(t, z = 1, ey = 1010, grown = false) {
+  stars(t, 1, 2);
+  const g = grown ? 1 : eio((t - T_POP) / 1.2), r = (130 + 130 * g) * z;
+  if (g > 0) dashed(CX, ey, 130 * z, MIST);
+  halo(CX, ey, r, .35); planet(t * SPIN, CX, ey, r, 0, [-1, -.6]);
+  if (g > 0 && g < 1) for (const a of [0, 1.57, 3.14, 4.71]) arrowHead(CX + Math.cos(a) * (r + 30), ey + Math.sin(a) * (r + 30), a, 18, SUN);
+  if (grown) dashed(CX, ey, 130 * z, MIST);
+}
+// ---------- scene 1: wider, heavier, stronger pull ----------
+function sSize(t) {
+  stars(t, 1, 1);
+  const p = spr(t - T_WIDE), y = 760;
+  halo(260, y, 100, .3); planet(t * SPIN, 260, y, 100, 0, [-1, -.6]);
+  if (p > 0) { halo(700, y, 200 * Math.min(p, 1.03), .3); planet(t * SPIN, 700, y, 200 * Math.min(p, 1.03), 0, [-1, -.6]); }
+  wipe('TODAY', F('s', 24), MIST, 260, 610, t, SC[0] + .3, null, 3, .45, 'c');
+  wipe('TWICE AS WIDE', F('s', 24), MIST, 700, 510, t, T_WIDE + .3, null, 3, .45, 'c');
+  if (t > T_MASS) { const r = mulberry(2); for (let i = 0; i < 8; i++) { const s = spr(t - T_MASS - i * .08); if (s <= 0) continue;   // eight Earths' worth of mass
+    const x = 140 + i * 105, yy = 1010; disc(x, yy, 34 * Math.min(s, 1.05), BLUE); disc(x - 8, yy - 8, 12 * Math.min(s, 1), MINT); } }
+  rise('8 TIMES THE MASS', F('x', 40), CREAM, CX, 1060, t, T_MASS + .8, null, 0, 'c');
+  rise('2 TIMES THE GRAVITY', F('x', 40), SUN, CX, 1120, t, T_GRAV, null, 0, 'c');
+}
+// ---------- scene 2: you weigh twice as much ----------
+function sWeight(t) {
+  stars(t, .7, 1, 1100);
+  const sq = ease((t - T_DOUBLE) / .5), wob = t > T_TIRED ? 3 * Math.sin(t * 22) * (1 - ease((t - T_TIRED - 1) / 1)) : 0;
+  poly([[0, 1110], [W, 1110], [W, H], [0, H]], R1);
+  rrect(380, 1060, 320, 50, 18, CREAM_S); rrect(470, 1072, 140, 26, 8, NIGHT);   // the scale
+  const v = kf([[T_150, 0], [T_150 + .6, 150], [T_DOUBLE, 150], [T_DOUBLE + .5, 300]], t);
+  X.font = F('x', 22); X.fillStyle = v > 160 ? SUN : MINT; X.textAlign = 'center'; X.fillText(`${Math.round(v)} LB`, 540, 1094); X.textAlign = 'left';
+  person(540 + wob, 1062, 2.2, sq);
+  if (sq > 0) for (const dx of [-140, 140]) { const k = (t * 1.3) % 1, y = lerp(620, 760, k); X.globalAlpha = Math.sin(Math.PI * k) * sq;
+    line(540 + dx, y - 60, 540 + dx, y, SUN, 6); arrowHead(540 + dx, y, Math.PI / 2, 16, SUN); X.globalAlpha = 1; }
+  if (t > T_TIRED) { const s = spr(t - T_TIRED); disc(610, 690, 9 * s, ICEBLUE); disc(470, 700, 7 * s, ICEBLUE); }
+}
+// ---------- scene 3: shorter mountains, sturdier life ----------
+function sLand(t) {
+  stars(t, 1, 1, 800);
+  const g = 1070, p = ease((t - T_MT) / .9), q = ease((t - T_LIFE) / .9);
+  poly([[0, g], [W, g], [W, H], [0, H]], R1); line(540, 560, 540, g, R2, 4, [12, 10]);
+  wipe('TODAY', F('s', 24), MIST, 300, 560, t, SC[2] + .2, null, 3, .45, 'c');
+  wipe('BIGGER EARTH', F('s', 24), MIST, 800, 560, t, SC[2] + .4, null, 3, .45, 'c');
+  peak(300, g, 420 * p, 380, DK_ICE, DK_ICE_S); peak(800, g, 220 * p, 420, DK_ICE, DK_ICE_S);
+  pine(150, g, 260 * q, 90, MINT, MINT_S); pine(430, g, 220 * q, 80, MINT, MINT_S);
+  pine(640, g, 130 * q, 110, MINT, MINT_S); pine(960, g, 120 * q, 100, MINT, MINT_S);
+}
+// ---------- scene 4: escaping into space ----------
+function sRocket(t) {
+  stars(t, 1, 1);
+  const lift = ease((t - T_LAUNCH) / 3), rx = 540 + 140 * lift, ry = lerp(980, 810, lift), ang = lerp(0, .5, lift);
+  X.fillStyle = BLUE_S; X.beginPath(); X.ellipse(CX, 1500, 900, 460, 0, 0, 7); X.fill(); X.fillStyle = BLUE; X.beginPath(); X.ellipse(CX, 1520, 880, 460, 0, 0, 7); X.fill();
+  poly(blob(300, 1110, 140, 40, 7), MINT); poly(blob(820, 1130, 160, 50, 8), MINT);
+  X.save(); X.translate(rx, ry); X.rotate(ang);
+  if (lift > 0) { const f = 40 + 14 * Math.sin(t * 40); poly([[-16, 40], [0, 40 + f * 1.6], [16, 40]], SUN); poly([[-8, 40], [0, 40 + f], [8, 40]], CREAM); }
+  rrect(-22, -60, 44, 100, 18, CREAM); poly([[-22, -40], [0, -96], [22, -40]], CORAL); disc(0, -20, 10, BLUE);
+  poly([[-22, 10], [-42, 44], [-22, 40]], CORAL_S); poly([[22, 10], [42, 44], [22, 40]], CORAL_S); X.restore();
+  const bx = 110, bw = 860, by = 560;
+  wipe('ESCAPE SPEED TODAY', F('s', 22), MIST, bx, by - 40, t, T_ESC - .2, null, 3);
+  if (t > T_ESC - .1) { rrect(bx, by, Math.max(30, bw * .5 * ease((t - T_ESC) / .6)), 28, 14, MIST); rise('25,000 MPH', F('x', 30), CREAM, bx + bw, by - 44, t, T_ESC + .3, null, 0, 'r'); }
+  wipe('ON A BIGGER EARTH', F('s', 22), MIST, bx, by + 54, t, T_ESC + .4, null, 3);
+  if (t > T_ESC + .5) { rrect(bx, by + 94, Math.max(30, bw * ease((t - T_ESC - .6) / 1)), 28, 14, SUN); rise('50,000 MPH', F('x', 30), SUN, bx + bw, by + 50, t, T_ESC + 1.4, null, 0, 'r'); }
+}
+// ---------- scene 5: four times the surface ----------
+function tile(x, y, s, seed) { rrect(x, y, s, s, 14, BLUE); X.save(); X.beginPath(); X.roundRect(x, y, s, s, 14); X.clip();
+  const r = mulberry(seed); for (let i = 0; i < 3; i++) poly(blob(x + r() * s, y + r() * s, s * (.15 + r() * .15), s * (.1 + r() * .12), seed + i), MINT); X.restore(); }
+function sArea(t) {
+  stars(t, 1, 1);
+  const s = 170, y = 640, p = spr(t - L('l6') - .1);
+  if (p > 0) tile(260 - s / 2, y + s / 2, s * Math.min(p, 1), 30);
+  for (let i = 0; i < 4; i++) { const q = spr(t - T_AREA - i * .15); if (q <= 0) continue; const ss = s * Math.min(q, 1);
+    tile(590 + (i % 2) * (s + 12), y + Math.floor(i / 2) * (s + 12), ss, 40 + i * 5); }
+  wipe('TODAY', F('s', 24), MIST, 260, y + 1.5 * s + 24, t, L('l6') + .2, null, 3, .45, 'c');
+  wipe('BIGGER EARTH', F('s', 24), MIST, 590 + s + 6, y + 2 * s + 36, t, T_AREA + .3, null, 3, .45, 'c');
+  rise('4 TIMES THE SURFACE', F('x', 44), SUN, CX, 1100, t, T_AREA + .7, null, 0, 'c');
+}
+function sOutro(t) { const z = 1 - .12 * ease((t - SC[5]) / 6); sOpen(t, z, 800, true); }
+
+// ---------- counters ----------
+function counters(t) {
+  if (t < SC[0] || t > SC[5]) return; const t1 = SC[0], yo = (1 - spr(t - t1)) * -40, x = 100, y = SAFE_TOP + 10 + yo;
+  const gv = kf([[T_GRAV, 1], [T_GRAV + .5, 2]], t), wv = kf([[T_DOUBLE, 150], [T_DOUBLE + .5, 300]], t);
+  X.fillStyle = SUN; X.fillRect(x - 22, y, 5, 100);
+  wipe('GRAVITY', F('s', 21), MIST, x, y, t, t1, null, 3);
+  rise(`${gv.toFixed(1)}x`, F('x', 66), gv > 1.9 ? SUN : CREAM, x, y + 26, t, t1 + .1);
+  const xr = 975, tag = 'YOUR WEIGHT';
+  wipe(tag, F('s', 21), MIST, xr - textBox(tag, F('s', 21), 3).w, y, t, t1 + .2, null, 3);
+  rise(`${Math.round(wv)} LB`, F('x', 66), wv > 290 ? SUN : CREAM, xr, y + 26, t, t1 + .3, null, 0, 'r');
+}
+
+window.render = t => {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.fillStyle = NIGHT; X.fillRect(0, 0, W, H); X.textBaseline = 'alphabetic';
+  if (t < SC[0]) sOpen(t);
+  else if (t < SC[1]) sSize(t);
+  else if (t < SC[2]) { sWeight(t); label(t, [600, 700], [640, 560], 'JUST STANDING', 'Feels like a workout', T_TIRED + .2, SC[2] - .3); }
+  else if (t < SC[3]) sLand(t);
+  else if (t < SC[4]) sRocket(t);
+  else if (t < SC[5]) sArea(t);
+  else sOutro(t);
+  rise('WHAT IF EARTH', F('x', 88), CREAM, 540, 372, t, .35, SC[0] - .6, 0, 'c');
+  rise('WERE TWICE', F('x', 104), SUN, 540, 468, t, .6, SC[0] - .55, 0, 'c');
+  rise('AS BIG?', F('x', 104), SUN, 540, 574, t, .75, SC[0] - .5, 0, 'c');
+  counters(t); subtitles(t, SAFE_L + 10, SUB_Y, 40);
+  if (t >= T_END) rise('WHAT IF?', F('x', 150), SUN, 540, 1150, t, T_END, null, 0, 'c');
+};
+Promise.all([document.fonts.load(F('x', 40)), document.fonts.load(F('s', 40))]).then(() => { window.render(0); window.READY = true; });
+</script></body></html>
