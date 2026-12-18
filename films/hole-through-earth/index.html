@@ -1,0 +1,119 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What if you dug a hole through Earth?</title>
+<style>
+@font-face{font-family:IDX;src:url(fonts/InterDisplay-ExtraBold.otf);font-weight:800}
+@font-face{font-family:IDS;src:url(fonts/InterDisplay-SemiBold.otf);font-weight:600}
+html,body{margin:0;background:#1D2052;overflow:hidden} canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>const W = 1080, H = 1920;</script>
+<script src="data.js"></script>
+<script src="lib.js"></script>
+<script>
+// What if you dug a hole through Earth? Vertical Short. Text stays in the TikTok / Shorts safe zone:
+// x 90-990 for y 330-880, x 90-900 for y 880-1390.
+const SAFE_L = 90, SAFE_TOP = 330, SUB_Y = 1240, CX = 540, SPIN = 7;
+const T_POP = LW('l1', .6), T_FULL = LW('l2', .2), T_DEEP = LW('l2', .62), T_HOT = LW('l3', .1), T_CORE = LW('l3', .5),
+      T_JUMP = LW('l4', .2), T_MID = LW('l4', .9), T_OUT = LW('l5', .85), T_OCEAN = LW('l6', .35), T_BACK = LW('l6', .7), T_END = LE('l7') + .6;
+const SC = [L('l2'), L('l3'), L('l4'), L('l5'), L('l6'), L('l7')];
+const LAYERS = [[1, MINT_S], [.955, CORAL_S], [.86, LAVA], [.55, SUN_S], [.35, SUN], [.18, CREAM]];   // radius fraction, colour
+
+function arrowHead(x, y, a, s, col) { poly([[x + s * Math.cos(a), y + s * Math.sin(a)], [x + s * .8 * Math.cos(a + 2.4), y + s * .8 * Math.sin(a + 2.4)], [x + s * .8 * Math.cos(a - 2.4), y + s * .8 * Math.sin(a - 2.4)]], col); }
+function person(x, y, s, rot = 0) {   // a small jumper in a red suit
+  X.save(); X.translate(x, y); X.rotate(rot);
+  line(-10 * s, 14 * s, -18 * s, 34 * s, CORAL_S, 9 * s); line(10 * s, 14 * s, 18 * s, 34 * s, CORAL_S, 9 * s);
+  line(-12 * s, -6 * s, -30 * s, -22 * s, CORAL_S, 8 * s); line(12 * s, -6 * s, 30 * s, -22 * s, CORAL_S, 8 * s);
+  rrect(-14 * s, -14 * s, 28 * s, 34 * s, 12 * s, CORAL); disc(0, -28 * s, 13 * s, CREAM); X.restore();
+}
+// Earth cut in half: layers, plus a tunnel straight down the middle; heat 0..1 brightens the inside
+function cutaway(x, y, r, heat, tunnel = 1) {
+  halo(x, y, r, .35);
+  LAYERS.forEach(([f, col], i) => { disc(x, y, r * f, col); if (i >= 2 && heat > 0) { X.globalAlpha = .25 * heat * (.6 + .4 * Math.sin(i + heat * 9)); disc(x, y, r * f, CREAM); X.globalAlpha = 1; } });
+  if (tunnel > 0) { const th = r * 2 * tunnel; rrect(x - 13, y - r - 2, 26, th + 4, 13, NIGHT); line(x, y - r, x, y - r + th, R2, 3, [10, 10]); }
+}
+
+// ---------- scene 0: a hole straight through ----------
+function sOpen(t, z = 1, ey = 1000, keep = false) {
+  stars(t, 1, 2);
+  const r = 200 * z, p = keep ? 1 : ease((t - T_POP) / 1.2);
+  halo(CX, ey, r, .45); planet(t * SPIN * (1 - p), CX, ey, r, 0, [-1, -.6]);
+  if (p > 0) { X.save(); circ(CX, ey, r); X.clip(); X.globalAlpha = p; X.fillStyle = NIGHT; X.fillRect(CX - 12, ey - r, 24, 2 * r * p); X.restore(); X.globalAlpha = 1;
+    line(CX, ey - r - 60, CX, ey - r - 60 + (2 * r + 120) * p, SUN, 5, [16, 12]); arrowHead(CX, ey - r - 60 + (2 * r + 120) * p, Math.PI / 2, 18, SUN); }
+  if (!keep) person(CX + 40, ey - r - 30, 1.1);
+}
+// ---------- scene 1: how far, and how far we've ever got ----------
+function sDeep(t) {
+  stars(t, 1, 1);
+  cutaway(CX, 700, 230, 0, ease((t - T_FULL) / .8));
+  const bx = 110, bw = 860, p = ease((t - T_FULL) / 1.2);
+  wipe('STRAIGHT THROUGH EARTH', F('s', 24), MIST, bx, 990, t, T_FULL, null, 3);
+  rise('7,900 MILES', F('x', 40), CREAM, bx + bw, 968, t, T_FULL + .8, null, 0, 'r');
+  rrect(bx, 1030, Math.max(28, bw * p), 28, 14, SUN);
+  wipe('DEEPEST HOLE EVER DRILLED', F('s', 24), MIST, bx, 1090, t, T_DEEP, null, 3);
+  rise('7.6 MILES', F('x', 40), CORAL, bx + bw, 1068, t, T_DEEP + .4, null, 0, 'r');
+  if (t > T_DEEP + .3) { rrect(bx, 1130, 10, 28, 5, CORAL); const s = spr(t - T_DEEP - .5); sparkle(bx + 30, 1120, 16 * s, CREAM); }
+}
+// ---------- scene 2: hotter and hotter ----------
+function sHeat(t) {
+  stars(t, 1, 1);
+  const heat = ease((t - T_HOT) / 2), r = 280, cy = 760;
+  cutaway(CX, cy, r, heat, 0);
+  if (t > T_CORE) { const p = spr(t - T_CORE); halo(890, 480, 46 * p, .6); shadedDisc(890, 480, 46 * p, SUN, SUN_S); }
+  for (let i = 0; i < 6; i++) { const a = i * 1.047 + t * .4, k = (t * .8 + i * .17) % 1;   // heat rising out from the core
+    X.globalAlpha = heat * Math.sin(Math.PI * k) * .8; const d = lerp(r * .25, r * .8, k); line(CX + Math.cos(a) * d, cy + Math.sin(a) * d, CX + Math.cos(a) * (d + 30), cy + Math.sin(a) * (d + 30), CREAM, 5); }
+  X.globalAlpha = 1;
+}
+// ---------- scene 3 + 4: the fall ----------
+function fallU(t) { return t < T_JUMP ? 0 : t < T_MID ? .5 * (t - T_JUMP) / (T_MID - T_JUMP) : Math.min(1, .5 + .5 * (t - T_MID) / (T_OUT - T_MID)); }
+function sFall(t) {
+  stars(t, 1, 1);
+  const r = 290, cy = 790, u = fallU(t), y = cy - (r + 40) * Math.cos(Math.PI * u), v = Math.sin(Math.PI * u);
+  cutaway(CX, cy, r, .3, 1);
+  if (v > .2) { X.globalAlpha = v * .8; for (let i = 1; i <= 4; i++) line(CX, y - 30 - i * 22 * (u < .5 ? 1 : -1) - (u < .5 ? 0 : 60), CX, y - 30 - i * 22 * (u < .5 ? 1 : -1) - (u < .5 ? 0 : 60) - 14, CREAM, 4); X.globalAlpha = 1; }
+  person(CX, y, 1, u < .5 ? Math.PI : 0);
+  if (t > T_OUT) { const s = spr(t - T_OUT); sparkle(CX + 50, cy + r + 50, 22 * s, SUN); sparkle(CX - 50, cy + r + 20, 14 * s, CREAM); }
+  wipe('TIME FALLING', F('s', 22), MIST, 110, 1110, t, T_JUMP, null, 3);
+  const m = u * 42; rise(`${Math.floor(m)}:${String(Math.floor((m % 1) * 60)).padStart(2, '0')}`, F('x', 48), u >= 1 ? SUN : CREAM, 110, 1140, t, T_JUMP + .1);
+}
+// ---------- scene 5: where you come out ----------
+function sOcean(t) {
+  stars(t, 1, 1);
+  const r = 240, cy = 820, ax = CX - 110, ay = cy - 150, bx = 2 * CX - ax, by = 2 * cy - ay, p = ease((t - L('l6') - .2) / 1.2);
+  halo(CX, cy, r, .4); planet(T_JUMP * 1.4, CX, cy, r, 0, [-1, -.6]);
+  disc(bx, by, 40, BLUE); ring(bx, by, 40 + 16 * ((t * 1.2) % 1), ICEBLUE, 4);
+  line(ax, ay, lerp(ax, bx, p), lerp(ay, by, p), SUN, 5, [16, 12]);
+  disc(ax, ay, 14, CORAL); disc(ax, ay, 6, CREAM);
+  if (t > T_BACK) { const k = .5 - .5 * Math.cos((t - T_BACK) * 2.2); person(lerp(bx, ax, k), lerp(by, ay, k), .7, Math.atan2(ay - by, ax - bx) + Math.PI / 2); }
+}
+function sOutro(t) { const z = 1 - .12 * ease((t - SC[5]) / 6); sOpen(t, z, 820, true); }
+
+// ---------- counters, during the fall ----------
+function counters(t) {
+  if (t < SC[2] || t > SC[4]) return; const t1 = SC[2], yo = (1 - spr(t - t1)) * -40, x = 100, y = SAFE_TOP + 10 + yo, u = fallU(t);
+  const dep = 7900 * (1 - Math.cos(Math.PI * u)) / 2, sp = 18000 * Math.sin(Math.PI * u);
+  X.fillStyle = SUN; X.fillRect(x - 22, y, 5, 100);
+  wipe('DISTANCE FALLEN', F('s', 21), MIST, x, y, t, t1, null, 3);
+  rise(`${(Math.round(dep / 10) * 10).toLocaleString('en-US')} MI`, F('x', 66), CREAM, x, y + 26, t, t1 + .1);
+  const xr = 975, tag = 'YOUR SPEED';
+  wipe(tag, F('s', 21), MIST, xr - textBox(tag, F('s', 21), 3).w, y, t, t1 + .2, null, 3);
+  rise(`${(Math.round(sp / 100) * 100).toLocaleString('en-US')} MPH`, F('x', 66), sp > 17000 ? SUN : CREAM, xr, y + 26, t, t1 + .3, null, 0, 'r');
+}
+
+window.render = t => {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.fillStyle = NIGHT; X.fillRect(0, 0, W, H); X.textBaseline = 'alphabetic';
+  if (t < SC[0]) sOpen(t);
+  else if (t < SC[1]) sDeep(t);
+  else if (t < SC[2]) { sHeat(t); label(t, [CX + 272, 760 + 60], [600, 1120], 'CRUST', 'Where we live', SC[1] + .4, T_CORE - .2);
+    label(t, [CX + 30, 780], [110, 1120], "EARTH'S CORE", "As hot as the Sun's surface", T_CORE + .2, SC[2] - .3); }
+  else if (t < SC[4]) { sFall(t); if (t < T_OUT) label(t, [CX + 20, 790], [640, 1140], 'CENTER', 'Fastest point', T_MID - .3, T_MID + 1.6); }
+  else if (t < SC[5]) { sOcean(t); label(t, [CX - 110, 820 - 150], [110, 470], 'YOU', 'Starting in the U.S.', L('l6') + .1, T_BACK - .1);
+    label(t, [CX + 110 + 40, 820 + 150 + 20], [560, 1100], 'OTHER SIDE', 'Indian Ocean', T_OCEAN, SC[5] - .3); }
+  else sOutro(t);
+  rise('WHAT IF YOU', F('x', 88), CREAM, 540, 372, t, .35, SC[0] - .6, 0, 'c');
+  rise('DUG A HOLE', F('x', 104), SUN, 540, 468, t, .6, SC[0] - .55, 0, 'c');
+  rise('THROUGH EARTH?', F('x', 92), SUN, 540, 574, t, .75, SC[0] - .5, 0, 'c');
+  counters(t); subtitles(t, SAFE_L + 10, SUB_Y, 40);
+  if (t >= T_END) rise('WHAT IF?', F('x', 150), SUN, 540, 1120, t, T_END, null, 0, 'c');
+};
+Promise.all([document.fonts.load(F('x', 40)), document.fonts.load(F('s', 40))]).then(() => { window.render(0); window.READY = true; });
+</script></body></html>
